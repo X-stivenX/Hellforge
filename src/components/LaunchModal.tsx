@@ -30,7 +30,8 @@ import {
 import { AltFireScopeIcon, BulletFireIcon, WeaponWheelIcon } from './HudIcons';
 import {
   WeaponWheel,
-  WeaponWheelState,
+  WeaponWheelGeometry,
+  WeaponWheelHandle,
   computeWeaponWheelGeometry,
   resolveWeaponWheelSlot,
 } from './WeaponWheel';
@@ -51,6 +52,9 @@ interface EmscriptenFsHandle {
   chdir?: (path: string) => void;
   cwd?: () => string;
   symlink?: (oldpath: string, newpath: string) => void;
+  mount?: (type: unknown, opts: Record<string, unknown>, mountpoint: string) => void;
+  syncfs?: (populate: boolean, callback: (err: unknown) => void) => void;
+  filesystems?: { IDBFS?: unknown; MEMFS?: unknown };
   analyzePath?: (path: string) => { exists: boolean };
   readdir?: (path: string) => string[];
   readFile?: (path: string) => Uint8Array;
@@ -66,6 +70,7 @@ interface GzdoomModuleHandle {
   print?: (text: string) => void;
   printErr?: (text: string) => void;
   onAbort?: (what: unknown) => void;
+  quit?: (status: number, toThrow: unknown) => void;
   onRuntimeInitialized?: () => void;
   setStatus?: (text: string) => void;
   callMain: (args: string[]) => void;
@@ -79,6 +84,7 @@ declare global {
     FS?: EmscriptenFsHandle;
     __hfGzdoomBooted?: boolean;
     __hfGzdoomScriptLoaded?: boolean;
+    __hfTargetCanvasSize?: { width: number; height: number } | null;
   }
 }
 
@@ -170,10 +176,8 @@ function buildSafeGzdoomIni(
   opts: {
     targetW: number;
     targetH: number;
-    renderMode: RenderMode;
   }
 ): string {
-  const isSoftware = opts.renderMode === 'software';
   const safeGlobalHeader = [
     '[GlobalSettings]',
     'gl_es=true',
@@ -189,12 +193,20 @@ function buildSafeGzdoomIni(
     'gl_bloom=false',
     'gl_lens=false',
     'gl_fxaa=0',
-    'gl_multisample=1',
+    'gl_multisample=0',
+    'gl_menu_blur=0',
+    'gl_texture_filter=0',
+    'gl_texture_filter_anisotropic=1',
+    'vid_vsync=false',
+    'vid_fps=0',
+    'vid_scalemode=0',
+    'vid_scalefactor=1',
     'cl_maxdecals=64',
     'vid_preferbackend=1',
-    `vid_rendermode=${isSoftware ? 1 : 4}`,
+    'vid_rendermode=4',
     'saveloadconfirmation=false',
     'quicksavenum=0',
+    'save_dir=/saves',
   ].join('\n');
 
   if (!rawIni.trim()) {
@@ -212,12 +224,11 @@ function buildSafeGzdoomIni(
       `win_w=${opts.targetW}`,
       `win_h=${opts.targetH}`,
       'vid_fullscreen=false',
-      'save_dir=/Save',
       '',
     ].join('\n');
   }
 
-  let patched = rawIni
+  const patched = rawIni
     .replace('[FileSearch.Directories]\n', '[FileSearch.Directories]\nPath=/\nPath=/hellforge\n')
     .replace('[SoundfontSearch.Directories]\n', '[SoundfontSearch.Directories]\nPath=/soundfonts\n')
     .replace(/saveloadconfirmation=(true|false)/g, 'saveloadconfirmation=false')
@@ -230,19 +241,23 @@ function buildSafeGzdoomIni(
     .replace(/r_dynlights=(true|false)/g, 'r_dynlights=false')
     .replace(/gl_bloom=(true|false)/g, 'gl_bloom=false')
     .replace(/gl_ssao=\d+/g, 'gl_ssao=0')
-    .replace(/gl_multisample=\d+/g, 'gl_multisample=1')
+    .replace(/gl_multisample=\d+/g, 'gl_multisample=0')
+    .replace(/gl_menu_blur=-?\d+/g, 'gl_menu_blur=0')
+    .replace(/gl_texture_filter=\d+/g, 'gl_texture_filter=0')
+    .replace(/vid_vsync=(true|false)/g, 'vid_vsync=false')
+    .replace(/vid_fps=(true|false|\d+)/g, 'vid_fps=0')
+    .replace(/vid_scalemode=\d+/g, 'vid_scalemode=0')
+    .replace(/vid_scalefactor=[\d.]+/g, 'vid_scalefactor=1')
     .replace(/cl_maxdecals=\d+/g, 'cl_maxdecals=64')
-    .replace(/vid_rendermode=\d+/g, `vid_rendermode=${isSoftware ? 1 : 4}`)
+    .replace(/vid_preferbackend=\d+/g, 'vid_preferbackend=1')
+    .replace(/vid_rendermode=\d+/g, 'vid_rendermode=4')
     .replace(/vid_defwidth=\d+/g, `vid_defwidth=${opts.targetW}`)
     .replace(/vid_defheight=\d+/g, `vid_defheight=${opts.targetH}`)
     .replace(/win_w=\d+/g, `win_w=${opts.targetW}`)
-    .replace(/win_h=\d+/g, `win_h=${opts.targetH}`);
+    .replace(/win_h=\d+/g, `win_h=${opts.targetH}`)
+    .replace(/save_dir=.*/g, 'save_dir=/saves')
+    .replace('[GlobalSettings]\n', `${safeGlobalHeader}\n`);
 
-  if (isSoftware) {
-    patched = patched.replace(/gl_texture_filter=\d+/g, 'gl_texture_filter=0');
-  }
-
-  patched = patched.replace('[GlobalSettings]\n', `${safeGlobalHeader}\n`);
   return patched;
 }
 
@@ -251,13 +266,28 @@ export function LaunchModal({
   launchArgs,
   latestProfileSave,
   onQuickSaveSnapshot,
-  onSetRenderMode,
   onClearSaveSelection,
   onClose,
 }: LaunchModalProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const shellRef = useRef<HTMLDivElement | null>(null);
   const joystickRef = useRef<HTMLDivElement | null>(null);
+  const joyKnobRef = useRef<HTMLDivElement | null>(null);
+  const fireBtnRef = useRef<HTMLButtonElement | null>(null);
+  const altFireBtnRef = useRef<HTMLButtonElement | null>(null);
+  const weaponsBtnRef = useRef<HTMLButtonElement | null>(null);
+  const keyFlashRef = useRef<HTMLDivElement | null>(null);
+  const weaponWheelRef = useRef<WeaponWheelHandle | null>(null);
+
+  // Serialized IDBFS sync queue to prevent concurrent FS.syncfs calls
+  const fsSyncQueueRef = useRef<Promise<void>>(Promise.resolve());
+  const idbfsMountedRef = useRef(false);
+
+  // Snapshot initial launch state so quick saves don't re-trigger WASM boot
+  const initialStateRef = useRef(state);
+
+  // Non-reactive ring buffer for console output (zero re-renders during gameplay)
+  const consoleLogRef = useRef<string[]>([]);
 
   // Independent multi-touch pointer trackers
   const joyPointerIdRef = useRef<number | null>(null);
@@ -273,19 +303,15 @@ export function LaunchModal({
   const altFireLastPosRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
 
   const weaponsPointerIdRef = useRef<number | null>(null);
-  const wheelStateRef = useRef<WeaponWheelState | null>(null);
+  const weaponWheelGeomRef = useRef<WeaponWheelGeometry | null>(null);
+  const weaponWheelSlotRef = useRef<number | null>(null);
 
   const [status, setStatus] = useState<'booting' | 'running' | 'error'>('booting');
   const [statusText, setStatusText] = useState<string>('Inicializando GZDoom WebAssembly...');
   const [bootProgress, setBootProgress] = useState<number>(8);
   const [errorMsg, setErrorMsg] = useState<string>('');
   const [consoleLog, setConsoleLog] = useState<string[]>([]);
-  const [activeKeyFlash, setActiveKeyFlash] = useState<string | null>(null);
   const [stateNotice, setStateNotice] = useState<string | null>(null);
-  const [joyKnob, setJoyKnob] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
-  const [isFiring, setIsFiring] = useState(false);
-  const [isAltFiring, setIsAltFiring] = useState(false);
-  const [weaponWheel, setWeaponWheel] = useState<WeaponWheelState | null>(null);
   const [isFullscreen, setIsFullscreen] = useState<boolean>(() =>
     typeof document !== 'undefined' ? Boolean(document.fullscreenElement) : false
   );
@@ -304,11 +330,83 @@ export function LaunchModal({
   sensitivityRef.current = sensitivity;
   const hapticRef = useRef(state.hapticEnabled);
   hapticRef.current = state.hapticEnabled;
+  const showCliRef = useRef(showCliDrawer);
+  showCliRef.current = showCliDrawer;
 
   const appendLog = (line: string) => {
     const clean = String(line ?? '').trim();
     if (!clean) return;
-    setConsoleLog((prev) => [...prev.slice(-14), clean]);
+    const next = [...consoleLogRef.current.slice(-39), clean];
+    consoleLogRef.current = next;
+    if (showCliRef.current) {
+      setConsoleLog(next.slice(-15));
+    }
+  };
+
+  const syncIdbfs = (fs: EmscriptenFsHandle | undefined, populate: boolean): Promise<void> => {
+    if (!fs || typeof fs.syncfs !== 'function' || !idbfsMountedRef.current) {
+      return Promise.resolve();
+    }
+    const job = fsSyncQueueRef.current.then(
+      () =>
+        new Promise<void>((resolve) => {
+          try {
+            fs.syncfs?.(populate, () => resolve());
+          } catch {
+            resolve();
+          }
+        })
+    );
+    fsSyncQueueRef.current = job;
+    return job;
+  };
+
+  const setKeyFlashDom = (text: string | null) => {
+    const el = keyFlashRef.current;
+    if (!el) return;
+    if (text) {
+      el.textContent = text;
+      el.classList.remove('hidden');
+    } else {
+      el.textContent = '';
+      el.classList.add('hidden');
+    }
+  };
+
+  const setFireActiveDom = (active: boolean) => {
+    const el = fireBtnRef.current;
+    if (!el) return;
+    if (active) {
+      el.classList.add('bg-secondary-container', 'text-on-secondary-container', 'border-primary', 'ring-4', 'ring-secondary/50');
+      el.classList.remove('bg-primary-container/90', 'text-on-primary-container', 'border-outline');
+    } else {
+      el.classList.remove('bg-secondary-container', 'text-on-secondary-container', 'border-primary', 'ring-4', 'ring-secondary/50');
+      el.classList.add('bg-primary-container/90', 'text-on-primary-container', 'border-outline');
+    }
+  };
+
+  const setAltFireActiveDom = (active: boolean) => {
+    const el = altFireBtnRef.current;
+    if (!el) return;
+    if (active) {
+      el.classList.add('bg-secondary-container', 'text-on-secondary-container', 'border-primary', 'ring-2', 'ring-secondary/60');
+      el.classList.remove('bg-surface-container-high/85', 'text-secondary', 'border-secondary/75');
+    } else {
+      el.classList.remove('bg-secondary-container', 'text-on-secondary-container', 'border-primary', 'ring-2', 'ring-secondary/60');
+      el.classList.add('bg-surface-container-high/85', 'text-secondary', 'border-secondary/75');
+    }
+  };
+
+  const setWeaponsActiveDom = (active: boolean) => {
+    const el = weaponsBtnRef.current;
+    if (!el) return;
+    if (active) {
+      el.classList.add('bg-secondary-container', 'text-on-secondary-container', 'border-primary', 'ring-2', 'ring-secondary/60');
+      el.classList.remove('bg-surface-container/80', 'border-secondary/75', 'text-secondary');
+    } else {
+      el.classList.remove('bg-secondary-container', 'text-on-secondary-container', 'border-primary', 'ring-2', 'ring-secondary/60');
+      el.classList.add('bg-surface-container/80', 'border-secondary/75', 'text-secondary');
+    }
   };
 
   const flashNotice = (msg: string) => {
@@ -359,10 +457,11 @@ export function LaunchModal({
     let currentStep = 'Inicializando entorno WASM';
 
     async function bootGzdoomWasm() {
+      const bootState = initialStateRef.current;
       const canvas = canvasRef.current;
       if (!canvas) return;
 
-      const selectedIwad = state.iwads.find((i) => i.file === state.selectedIwadFile);
+      const selectedIwad = bootState.iwads.find((i) => i.file === bootState.selectedIwadFile);
       if (!selectedIwad) {
         setStatus('error');
         setErrorMsg('No hay ningún archivo IWAD (.wad) seleccionado.');
@@ -378,7 +477,7 @@ export function LaunchModal({
 
         // Strict separation: NEVER include the IWAD in -file!
         const iwadLower = selectedIwad.file.toLowerCase();
-        const activeMods = state.mods.filter(
+        const activeMods = bootState.mods.filter(
           (m) => m.active && m.file.toLowerCase() !== iwadLower
         );
 
@@ -390,22 +489,20 @@ export function LaunchModal({
         }));
 
         const skipLoadgameSession = sessionStorage.getItem('hf_skip_loadgame') === '1';
-        const fallbackMode = sessionStorage.getItem('hf_render_fallback');
-        const effectiveRenderMode: RenderMode =
-          fallbackMode === 'software' ? 'software' : state.renderMode || 'gles_lite';
+        sessionStorage.removeItem('hf_render_fallback');
 
         let saveMetaToStage: { id: string; relPath: string; fileName: string } | null = null;
-        if (state.selectedSaveFile && !skipLoadgameSession) {
-          const saveMeta = state.saves.find((s) => s.fileName === state.selectedSaveFile);
+        if (bootState.selectedSaveFile && !skipLoadgameSession) {
+          const saveMeta = bootState.saves.find((s) => s.fileName === bootState.selectedSaveFile);
           if (saveMeta && isSaveCompatibleWithIwad(saveMeta, selectedIwad.file)) {
             saveMetaToStage = {
               id: saveMeta.id,
-              relPath: `save/${sanitizeFilename(saveMeta.fileName)}`,
+              relPath: `/saves/${sanitizeFilename(saveMeta.fileName)}`,
               fileName: saveMeta.fileName,
             };
-          } else if (state.selectedSaveFile) {
+          } else if (bootState.selectedSaveFile) {
             appendLog(
-              `Omitiendo -loadgame (${state.selectedSaveFile}): no coincide con IWAD ${selectedIwad.file}.`
+              `Omitiendo -loadgame (${bootState.selectedSaveFile}): no coincide con IWAD ${selectedIwad.file}.`
             );
           }
         }
@@ -419,22 +516,15 @@ export function LaunchModal({
         const maxVertexUniforms = probeMaxVertexUniformVectors();
         if (maxVertexUniforms !== null) {
           appendLog(
-            `WebGL MAX_VERTEX_UNIFORM_VECTORS=${maxVertexUniforms} · Modo=${effectiveRenderMode} (GLSL v100 + 4 lights/surf)`
+            `WebGL MAX_VERTEX_UNIFORM_VECTORS=${maxVertexUniforms} · Modo=GLES/WebGL2 mínimo (vid_rendermode 4)`
           );
         }
 
-        // Smart moderate internal resolution matched to screen aspect ratio (CSS scales full-bleed)
-        const vw = Math.max(window.innerWidth || 960, 320);
-        const vh = Math.max(window.innerHeight || 540, 240);
-        const targetW =
-          vw >= vh
-            ? Math.min(896, Math.max(540, Math.round((400 * (vw / vh)) / 2) * 2))
-            : 360;
-        const targetH =
-          vw >= vh
-            ? 400
-            : Math.min(780, Math.max(480, Math.round((360 * (vh / vw)) / 2) * 2));
+        // Fixed low internal resolution (640x360) scaled cleanly via CSS object-contain without abrupt resizes
+        const targetW = 640;
+        const targetH = 360;
 
+        window.__hfTargetCanvasSize = { width: targetW, height: targetH };
         canvas.width = targetW;
         canvas.height = targetH;
 
@@ -452,7 +542,6 @@ export function LaunchModal({
         const iniText = buildSafeGzdoomIni(rawIni, {
           targetW,
           targetH,
-          renderMode: effectiveRenderMode,
         });
 
         try {
@@ -472,13 +561,10 @@ export function LaunchModal({
 
         if (cancelled) return;
 
-        const autoexecCfgText = buildAutoexecCfg({
-          ...state,
-          renderMode: effectiveRenderMode,
-        });
+        const autoexecCfgText = buildAutoexecCfg(bootState);
         const iwadRelPath = sanitizeFilename(selectedIwad.file);
 
-        // Relative paths without leading slash '/' inside /hellforge working directory
+        // Relative paths without leading slash '/' inside /hellforge working directory + persistent /saves
         const gzdoomArgs: string[] = ['-iwad', iwadRelPath];
         if (modEntries.length > 0) {
           gzdoomArgs.push('-file', ...modEntries.map((m) => m.relPath));
@@ -501,6 +587,8 @@ export function LaunchModal({
         }
 
         gzdoomArgs.push(
+          '-savedir',
+          '/saves',
           '-exec',
           'autoexec.cfg',
           '+vid_fullscreen',
@@ -509,53 +597,52 @@ export function LaunchModal({
           String(targetW),
           '+vid_defheight',
           String(targetH),
+          '+vid_preferbackend',
+          '1',
+          '+vid_rendermode',
+          '4',
+          '+gl_es',
+          '1',
           '+gles_force_glsl_v100',
           '1',
           '+gles_max_lights_per_surface',
           '4',
+          '+gles_glsl_precision',
+          '0',
           '+gl_lights',
           '0',
           '+gl_dynlight_shader',
+          '0',
+          '+r_dynlights',
           '0',
           '+gl_bloom',
           '0',
           '+gl_ssao',
           '0',
           '+gl_multisample',
-          '1',
+          '0',
+          '+gl_texture_filter',
+          '0',
+          '+vid_vsync',
+          '0',
+          '+vid_fps',
+          '0',
+          '+gl_menu_blur',
+          '0',
           '+cl_maxdecals',
           '64'
         );
-        if (effectiveRenderMode === 'software') {
-          gzdoomArgs.push('+vid_rendermode', '1', '+r_dynlights', '0');
-        }
 
         const usedLoadgame = hasValidSavePayload;
         setFailedWithLoadgame(usedLoadgame);
+        let quitTriggered = false;
 
         const handleEngineFatalFailure = (err: unknown) => {
+          quitTriggered = true;
           const formatted = formatEngineError(err, currentStep, stderrBuffer);
           const combined = `${formatted}\n${stderrBuffer.join('\n')}`;
 
-          // Automatic Safe Fallback 1: Shader / WebGL Uniform overflow -> Software mode
-          if (
-            isShaderFailureText(combined) &&
-            effectiveRenderMode !== 'software' &&
-            sessionStorage.getItem('hf_shader_fallback_tried') !== '1'
-          ) {
-            sessionStorage.setItem('hf_shader_fallback_tried', '1');
-            sessionStorage.setItem('hf_render_fallback', 'software');
-            sessionStorage.setItem('hf_autolaunch', '1');
-            setStatus('booting');
-            setBootProgress(40);
-            setStatusText(
-              'Shader WebGL incompatible en este dispositivo — activando modo seguro Software...'
-            );
-            window.setTimeout(() => window.location.reload(), 120);
-            return;
-          }
-
-          // Automatic Safe Fallback 2: -loadgame failed -> Clean launch without -loadgame
+          // Automatic Safe Fallback: -loadgame failed -> Clean launch without -loadgame
           if (
             usedLoadgame &&
             sessionStorage.getItem('hf_skip_loadgame') !== '1'
@@ -574,6 +661,7 @@ export function LaunchModal({
           setErrorCategory(
             isShaderFailureText(combined) ? 'shader' : usedLoadgame ? 'save' : 'other'
           );
+          setConsoleLog(consoleLogRef.current.slice(-15));
           setStatus('error');
           setErrorMsg(formatted);
         };
@@ -593,13 +681,58 @@ export function LaunchModal({
           }
 
           try {
-            setBootProgress(58);
+            setBootProgress(56);
             currentStep = 'FS.mkdirTree(/home/web_user/.config/gzdoom)';
             makeDirSafe(fs, '/home/web_user/.config/gzdoom');
-            makeDirSafe(fs, '/Save');
+            makeDirSafe(fs, '/saves');
 
-            currentStep = 'FS.mkdirTree(/hellforge/save)';
-            makeDirSafe(fs, '/hellforge/save');
+            // Mount real Emscripten IDBFS on /saves for IndexedDB save-game persistence
+            const idbfs = fs.filesystems?.IDBFS;
+            if (idbfs && !idbfsMountedRef.current) {
+              try {
+                currentStep = 'FS.mount(IDBFS, /saves)';
+                fs.mount?.(idbfs, {}, '/saves');
+                idbfsMountedRef.current = true;
+                setStatusText('Sincronizando partidas guardadas (IDBFS)...');
+                await syncIdbfs(fs, true);
+                appendLog('IDBFS montado y sincronizado en /saves.');
+              } catch (mountErr) {
+                const msg = mountErr instanceof Error ? mountErr.message : String(mountErr);
+                if (/busy|mounted/i.test(msg)) {
+                  idbfsMountedRef.current = true;
+                  await syncIdbfs(fs, true);
+                } else {
+                  appendLog(`Aviso IDBFS (/saves): ${msg}`);
+                }
+              }
+            }
+
+            try {
+              if (!fs.analyzePath?.('/home/web_user/.config/gzdoom/savegames')?.exists) {
+                fs.symlink?.('/saves', '/home/web_user/.config/gzdoom/savegames');
+              }
+            } catch {
+              // ignore if symlink exists or unsupported
+            }
+
+            try {
+              if (!fs.analyzePath?.('/Save')?.exists) {
+                fs.symlink?.('/saves', '/Save');
+              }
+            } catch {
+              // ignore
+            }
+
+            currentStep = 'FS.mkdirTree(/hellforge)';
+            makeDirSafe(fs, '/hellforge');
+
+            try {
+              if (!fs.analyzePath?.('/hellforge/save')?.exists) {
+                fs.symlink?.('/saves', '/hellforge/save');
+              }
+            } catch {
+              // ignore
+            }
 
             currentStep = 'FS.chdir(/hellforge)';
             if (typeof fs.chdir === 'function') {
@@ -678,6 +811,7 @@ export function LaunchModal({
               modBytes = null;
             }
 
+            let stagedSaveWritten = false;
             if (saveMetaToStage) {
               setStatusText(`Cargando partida ${saveMetaToStage.fileName}...`);
               setBootProgress(90);
@@ -689,23 +823,29 @@ export function LaunchModal({
               }
               if (saveBytes && saveBytes.byteLength > 64) {
                 fs.writeFile(saveMetaToStage.relPath, saveBytes);
-                fs.writeFile('/Save/save0.zds', saveBytes);
+                fs.writeFile('/saves/save0.zds', saveBytes);
+                stagedSaveWritten = true;
                 appendLog(`FS.writeFile(${saveMetaToStage.relPath}) [${saveBytes.byteLength} bytes]`);
               }
               saveBytes = null;
             }
 
-            if (quickSlotSaveId) {
+            if (quickSlotSaveId && !fs.analyzePath?.('/saves/save0.zds')?.exists) {
               let qsBytes: Uint8Array | null = await getStoredSaveBytes(quickSlotSaveId);
               if (!cancelled && qsBytes && qsBytes.byteLength > 64) {
-                fs.writeFile('/Save/save0.zds', qsBytes);
-                appendLog(`QuickSave slot precargado (/Save/save0.zds) [${qsBytes.byteLength} bytes]`);
+                fs.writeFile('/saves/save0.zds', qsBytes);
+                stagedSaveWritten = true;
+                appendLog(`QuickSave slot restaurado (/saves/save0.zds) [${qsBytes.byteLength} bytes]`);
               }
               qsBytes = null;
             }
 
+            if (stagedSaveWritten) {
+              await syncIdbfs(fs, false);
+            }
+
             if (cancelled) return;
-            setStatusText('Compilando shaders e iniciando motor...');
+            setStatusText('Compilando shaders GLES e iniciando motor...');
             setBootProgress(95);
             await new Promise((resolve) => window.setTimeout(resolve, 16));
             if (cancelled) return;
@@ -713,7 +853,7 @@ export function LaunchModal({
             currentStep = `Module.callMain(${gzdoomArgs.join(' ')})`;
             window.__hfGzdoomBooted = true;
             window.Module.callMain(gzdoomArgs);
-            sessionStorage.removeItem('hf_shader_fallback_tried');
+            if (quitTriggered || cancelled) return;
             sessionStorage.removeItem('hf_skip_loadgame');
             resetVirtualDoomMouse(canvas);
             setBootProgress(100);
@@ -721,10 +861,10 @@ export function LaunchModal({
             setStatusText('GZDoom en ejecución');
             canvas.focus();
           } catch (err) {
+            if (quitTriggered || cancelled) return;
             const msg = String((err as { message?: string })?.message ?? err ?? '');
             if (msg.includes('unwind') || msg.includes('SimulateInfiniteLoop')) {
               window.__hfGzdoomBooted = true;
-              sessionStorage.removeItem('hf_shader_fallback_tried');
               sessionStorage.removeItem('hf_skip_loadgame');
               resetVirtualDoomMouse(canvas);
               setBootProgress(100);
@@ -758,6 +898,22 @@ export function LaunchModal({
             handleEngineFatalFailure(
               new Error(`Abort Emscripten: ${String(what ?? 'sin detalle')}`)
             );
+          },
+          quit: (_exitStatus: number, toThrow: unknown) => {
+            if (cancelled || quitTriggered) return;
+            quitTriggered = true;
+            try {
+              window.Module?.pauseMainLoop?.();
+            } catch {
+              // ignore
+            }
+            const errDetail =
+              typeof toThrow === 'number'
+                ? new Error(
+                    `Excepción nativa GZDoom (ptr=${toThrow}). Revisa la consola/stderr de abajo.`
+                  )
+                : toThrow;
+            handleEngineFatalFailure(errDetail);
           },
           setStatus: (text: string) => {
             if (!text || cancelled) return;
@@ -811,6 +967,9 @@ export function LaunchModal({
 
     return () => {
       cancelled = true;
+      window.__hfTargetCanvasSize = null;
+      const fs = window.Module?.FS || window.FS;
+      void syncIdbfs(fs, false);
       // Release any held virtual keys cleanly on unmount
       const canvas = canvasRef.current;
       for (const k of heldMoveKeysRef.current) {
@@ -824,10 +983,85 @@ export function LaunchModal({
         // ignore
       }
     };
-  }, [state]);
+  }, []);
 
-  const handleClose = () => {
+  // Periodic & change-detected IDBFS persistence (syncs immediately when .zds files change in /saves)
+  useEffect(() => {
+    if (status !== 'running') return;
+
+    const getSavesFingerprint = (fs: EmscriptenFsHandle | undefined): string => {
+      if (!fs || typeof fs.readdir !== 'function') return '';
+      try {
+        const entries = (fs.readdir('/saves') ?? []).filter((n) =>
+          n.toLowerCase().endsWith('.zds')
+        );
+        entries.sort();
+        return entries
+          .map((name) => {
+            try {
+              const st = fs.stat?.(`/saves/${name}`);
+              const mtime =
+                st?.mtime instanceof Date
+                  ? st.mtime.getTime()
+                  : typeof st?.mtime === 'number'
+                  ? st.mtime
+                  : 0;
+              return `${name}:${st?.size ?? 0}:${mtime}`;
+            } catch {
+              return name;
+            }
+          })
+          .join('|');
+      } catch {
+        return '';
+      }
+    };
+
+    const initialFs = window.Module?.FS || window.FS;
+    let lastFingerprint = getSavesFingerprint(initialFs);
+    let ticks = 0;
+
+    const flushSaves = () => {
+      const fs = window.Module?.FS || window.FS;
+      void syncIdbfs(fs, false);
+    };
+
+    const intervalId = window.setInterval(() => {
+      ticks += 1;
+      const fs = window.Module?.FS || window.FS;
+      const nextFingerprint = getSavesFingerprint(fs);
+      if (nextFingerprint !== lastFingerprint || ticks % 3 === 0) {
+        lastFingerprint = nextFingerprint;
+        void syncIdbfs(fs, false);
+      }
+    }, 2500);
+
+    const handleVisibility = () => {
+      if (document.visibilityState === 'hidden') {
+        flushSaves();
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibility);
+    window.addEventListener('pagehide', flushSaves);
+    window.addEventListener('beforeunload', flushSaves);
+
+    return () => {
+      window.clearInterval(intervalId);
+      document.removeEventListener('visibilitychange', handleVisibility);
+      window.removeEventListener('pagehide', flushSaves);
+      window.removeEventListener('beforeunload', flushSaves);
+    };
+  }, [status]);
+
+  const handleClose = async () => {
     resetVirtualDoomMouse(canvasRef.current);
+    const fs = window.Module?.FS || window.FS;
+    try {
+      await syncIdbfs(fs, false);
+    } catch {
+      // ignore
+    }
     try {
       window.Module?.pauseMainLoop?.();
     } catch {
@@ -843,7 +1077,7 @@ export function LaunchModal({
   const findNewestZdsInFs = (
     fs: EmscriptenFsHandle
   ): { fullPath: string; fileName: string; bytes: Uint8Array } | null => {
-    const dirs = ['/Save', '/hellforge/save', '/hellforge'];
+    const dirs = ['/saves', '/Save', '/hellforge/save', '/hellforge'];
     let best: { fullPath: string; fileName: string; mtimeMs: number } | null = null;
 
     for (const dir of dirs) {
@@ -888,22 +1122,28 @@ export function LaunchModal({
 
     const fs = window.Module?.FS || window.FS;
     let attempts = 0;
-    const poll = () => {
+    const poll = async () => {
       attempts += 1;
       const found = fs ? findNewestZdsInFs(fs) : null;
       if (found && found.bytes.byteLength > 64) {
+        await syncIdbfs(fs, false);
         void onQuickSaveSnapshot(found.bytes, found.fileName);
         flashNotice('Estado guardado ✓');
         return;
       }
-      if (attempts < 4) {
-        window.setTimeout(poll, 350);
+      if (attempts < 5) {
+        window.setTimeout(() => {
+          void poll();
+        }, 350);
       } else {
+        await syncIdbfs(fs, false);
         void onQuickSaveSnapshot(null);
         flashNotice('Snapshot de perfil guardado ✓');
       }
     };
-    window.setTimeout(poll, 320);
+    window.setTimeout(() => {
+      void poll();
+    }, 320);
   };
 
   const handleInGameQuickLoad = async () => {
@@ -918,8 +1158,9 @@ export function LaunchModal({
       const storedBytes = await getStoredSaveBytes(latestProfileSave.id);
       if (storedBytes && storedBytes.byteLength > 64) {
         try {
-          makeDirSafe(fs, '/Save');
-          fs.writeFile('/Save/save0.zds', storedBytes);
+          makeDirSafe(fs, '/saves');
+          fs.writeFile('/saves/save0.zds', storedBytes);
+          await syncIdbfs(fs, false);
           hasSaveInFs = true;
         } catch {
           // ignore
@@ -943,9 +1184,9 @@ export function LaunchModal({
     canvas.focus();
     dispatchDoomKeyEvent(canvas, type, rawKey);
     if (type === 'keydown' && label) {
-      setActiveKeyFlash(`${label} [${rawKey}]`);
+      setKeyFlashDom(`${label} [${rawKey}]`);
     } else if (type === 'keyup') {
-      setActiveKeyFlash(null);
+      setKeyFlashDom(null);
     }
   };
 
@@ -1018,12 +1259,11 @@ export function LaunchModal({
     const clampedDx = rawDx * scaleFactor;
     const clampedDy = rawDy * scaleFactor;
 
-    // Visual knob offset in unscaled CSS pixels
-    const layoutScale = state.dpadLayout.scale || 1;
-    setJoyKnob({
-      x: clampedDx / layoutScale,
-      y: clampedDy / layoutScale,
-    });
+    // Direct DOM transform avoids React re-render on every touchmove frame
+    const layoutScale = initialStateRef.current.dpadLayout.scale || 1;
+    if (joyKnobRef.current) {
+      joyKnobRef.current.style.transform = `translate(${clampedDx / layoutScale}px, ${clampedDy / layoutScale}px)`;
+    }
 
     syncJoystickKeys(clampedDx / maxRadius, clampedDy / maxRadius);
   };
@@ -1056,7 +1296,9 @@ export function LaunchModal({
       // ignore
     }
     joyPointerIdRef.current = null;
-    setJoyKnob({ x: 0, y: 0 });
+    if (joyKnobRef.current) {
+      joyKnobRef.current.style.transform = 'translate(0px, 0px)';
+    }
     syncJoystickKeys(0, 0);
   };
 
@@ -1105,16 +1347,15 @@ export function LaunchModal({
           rawDx * sens * yawGain,
           rawDy * sens * pitchGain
         );
-      } else if (weaponsPointerIdRef.current === e.pointerId && wheelStateRef.current) {
-        const wheel = wheelStateRef.current;
+      } else if (weaponsPointerIdRef.current === e.pointerId && weaponWheelGeomRef.current) {
+        const geom = weaponWheelGeomRef.current;
         const nextSlot = resolveWeaponWheelSlot(
-          e.clientX - wheel.centerX,
-          e.clientY - wheel.centerY
+          e.clientX - geom.centerX,
+          e.clientY - geom.centerY
         );
-        if (nextSlot !== wheel.activeSlot) {
-          const updated: WeaponWheelState = { ...wheel, activeSlot: nextSlot };
-          wheelStateRef.current = updated;
-          setWeaponWheel(updated);
+        if (nextSlot !== weaponWheelSlotRef.current) {
+          weaponWheelSlotRef.current = nextSlot;
+          weaponWheelRef.current?.setSlot(nextSlot);
           if (nextSlot !== null && hapticRef.current) {
             try {
               navigator.vibrate?.(10);
@@ -1133,23 +1374,24 @@ export function LaunchModal({
       }
       if (firePointerIdRef.current === e.pointerId) {
         firePointerIdRef.current = null;
-        setIsFiring(false);
+        setFireActiveDom(false);
         dispatchDoomKeyEvent(canvasRef.current, 'keyup', 'Control');
-        setActiveKeyFlash(null);
+        setKeyFlashDom(null);
         releaseVirtualLockIfIdle();
       }
       if (altFirePointerIdRef.current === e.pointerId) {
         altFirePointerIdRef.current = null;
-        setIsAltFiring(false);
+        setAltFireActiveDom(false);
         dispatchDoomKeyEvent(canvasRef.current, 'keyup', 'Z');
-        setActiveKeyFlash(null);
+        setKeyFlashDom(null);
         releaseVirtualLockIfIdle();
       }
       if (weaponsPointerIdRef.current === e.pointerId) {
         weaponsPointerIdRef.current = null;
-        const chosen = wheelStateRef.current?.activeSlot ?? null;
-        wheelStateRef.current = null;
-        setWeaponWheel(null);
+        weaponWheelGeomRef.current = null;
+        const chosen = weaponWheelRef.current?.close() ?? weaponWheelSlotRef.current;
+        weaponWheelSlotRef.current = null;
+        setWeaponsActiveDom(false);
 
         if (e.type === 'pointerup' && chosen !== null) {
           const keyStr = String(chosen);
@@ -1166,18 +1408,20 @@ export function LaunchModal({
     const handleWindowBlur = () => {
       if (firePointerIdRef.current !== null) {
         dispatchDoomKeyEvent(canvasRef.current, 'keyup', 'Control');
-        setIsFiring(false);
+        setFireActiveDom(false);
         firePointerIdRef.current = null;
       }
       if (altFirePointerIdRef.current !== null) {
         dispatchDoomKeyEvent(canvasRef.current, 'keyup', 'Z');
-        setIsAltFiring(false);
+        setAltFireActiveDom(false);
         altFirePointerIdRef.current = null;
       }
       if (weaponsPointerIdRef.current !== null) {
         weaponsPointerIdRef.current = null;
-        wheelStateRef.current = null;
-        setWeaponWheel(null);
+        weaponWheelGeomRef.current = null;
+        weaponWheelSlotRef.current = null;
+        weaponWheelRef.current?.close();
+        setWeaponsActiveDom(false);
       }
       lookPointerIdRef.current = null;
       setVirtualTouchPointerLock(canvasRef.current, false);
@@ -1204,14 +1448,12 @@ export function LaunchModal({
     const anchorX = rect.left + rect.width / 2;
     const anchorY = rect.top + rect.height / 2;
     const geom = computeWeaponWheelGeometry(anchorX, anchorY);
-    const initialWheel: WeaponWheelState = {
-      ...geom,
-      activeSlot: null,
-    };
 
     weaponsPointerIdRef.current = e.pointerId;
-    wheelStateRef.current = initialWheel;
-    setWeaponWheel(initialWheel);
+    weaponWheelGeomRef.current = geom;
+    weaponWheelSlotRef.current = null;
+    weaponWheelRef.current?.open(geom);
+    setWeaponsActiveDom(true);
     try {
       e.currentTarget.setPointerCapture(e.pointerId);
     } catch {
@@ -1246,7 +1488,7 @@ export function LaunchModal({
       // Global window listener continues tracking even if pointer capture is unavailable
     }
     setVirtualTouchPointerLock(canvasRef.current, true);
-    setIsFiring(true);
+    setFireActiveDom(true);
     sendVirtualKey('keydown', 'Control', 'FIRE');
   };
 
@@ -1262,7 +1504,7 @@ export function LaunchModal({
       // Global window listener continues tracking even if pointer capture is unavailable
     }
     setVirtualTouchPointerLock(canvasRef.current, true);
-    setIsAltFiring(true);
+    setAltFireActiveDom(true);
     sendVirtualKey('keydown', 'Z', 'ALT-FIRE');
   };
 
@@ -1299,6 +1541,10 @@ export function LaunchModal({
       canvas.focus();
       dispatchDoomKeyEvent(canvas, 'keydown', 'Escape');
       window.setTimeout(() => dispatchDoomKeyEvent(canvas, 'keyup', 'Escape'), 90);
+      window.setTimeout(() => {
+        const fs = window.Module?.FS || window.FS;
+        void syncIdbfs(fs, false);
+      }, 600);
     }
     setShowGameMenu(false);
   };
@@ -1314,12 +1560,12 @@ export function LaunchModal({
         ref={shellRef}
         className="relative w-full h-full bg-black overflow-hidden touch-none"
       >
-        {/* Full-bleed 100vw x 100dvh GZDoom WebGL2 Canvas */}
+        {/* Full-bleed 100vw x 100dvh GZDoom WebGL2 Canvas (fixed 640x360 internal buffer scaled cleanly by CSS object-contain) */}
         <canvas
           id="canvas"
           ref={canvasRef}
-          width={960}
-          height={540}
+          width={640}
+          height={360}
           tabIndex={0}
           onClick={() => {
             canvasRef.current?.focus();
@@ -1327,7 +1573,7 @@ export function LaunchModal({
           }}
           onContextMenu={(e) => e.preventDefault()}
           aria-label="Lienzo de GZDoom WebAssembly"
-          className="absolute inset-0 w-full h-full object-cover bg-black focus:outline-none block"
+          className="absolute inset-0 w-full h-full object-contain [image-rendering:auto] bg-black focus:outline-none block"
         />
 
         {/* Discreet Semi-Transparent Corner Menu Button (Replaces Fixed Top Bar) */}
@@ -1408,7 +1654,11 @@ export function LaunchModal({
                 type="button"
                 role="menuitem"
                 onClick={() => {
-                  setShowCliDrawer((v) => !v);
+                  const nextOpen = !showCliDrawer;
+                  if (nextOpen) {
+                    setConsoleLog(consoleLogRef.current.slice(-15));
+                  }
+                  setShowCliDrawer(nextOpen);
                   setShowGameMenu(false);
                 }}
                 className="w-full px-2.5 py-2 rounded-[4px] hover:bg-surface-container-high text-left font-mono text-[11px] text-on-surface flex items-center gap-2"
@@ -1533,28 +1783,16 @@ export function LaunchModal({
             </span>
             {errorCategory === 'shader' && (
               <p className="font-body text-[12px] text-secondary max-w-xl bg-surface-container border border-secondary/50 rounded-[4px] px-3 py-2">
-                Tu GPU móvil tiene un límite de uniforms WebGL (MAX_VERTEX_UNIFORM_VECTORS).
-                Ajusta <code className="font-mono">gles_force_glsl_v100 1</code>,{' '}
-                <code className="font-mono">gles_max_lights_per_surface 4</code> o cambia a{' '}
-                <code className="font-mono">vid_rendermode 1</code> (Modo Software Seguro).
+                Tu GPU móvil reportó un límite en shaders WebGL2. HELLFORGE fuerza{' '}
+                <code className="font-mono">gles_force_glsl_v100 1</code>,{' '}
+                <code className="font-mono">gl_lights 0</code> y{' '}
+                <code className="font-mono">vid_rendermode 4</code> por defecto.
               </p>
             )}
             <pre className="font-mono text-[11px] leading-[16px] text-on-surface-variant max-w-xl whitespace-pre-wrap break-words bg-surface-container-lowest/80 border border-outline-variant rounded-[4px] p-3 text-left">
               {errorMsg}
             </pre>
             <div className="flex flex-wrap items-center justify-center gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  onSetRenderMode?.('software');
-                  sessionStorage.setItem('hf_render_fallback', 'software');
-                  sessionStorage.setItem('hf_autolaunch', '1');
-                  window.setTimeout(() => window.location.reload(), 60);
-                }}
-                className="px-3.5 py-2 rounded-[4px] bg-secondary-container text-on-secondary-container border border-secondary font-mono text-[11px] font-bold uppercase"
-              >
-                Modo Software Seguro (vid_rendermode 1)
-              </button>
               {failedWithLoadgame && (
                 <button
                   type="button"
@@ -1580,11 +1818,16 @@ export function LaunchModal({
           </div>
         )}
 
-        {(stateNotice || activeKeyFlash) && (
+        {stateNotice && (
           <div className="absolute top-[calc(0.625rem+env(safe-area-inset-top,0px))] left-1/2 -translate-x-1/2 px-2.5 py-1 rounded-[4px] bg-black/75 border border-secondary font-mono text-[11px] text-secondary pointer-events-none z-30">
-            {stateNotice || activeKeyFlash}
+            {stateNotice}
           </div>
         )}
+
+        <div
+          ref={keyFlashRef}
+          className="hidden absolute top-[calc(2.5rem+env(safe-area-inset-top,0px))] left-1/2 -translate-x-1/2 px-2.5 py-1 rounded-[4px] bg-black/75 border border-secondary font-mono text-[11px] text-secondary pointer-events-none z-30"
+        />
 
         {/* Right-Half Free Camera Touch Pad (z-10, underneath action buttons z-20) */}
         {status === 'running' && (
@@ -1626,10 +1869,8 @@ export function LaunchModal({
             </span>
 
             <div
-              style={{
-                transform: `translate(${joyKnob.x}px, ${joyKnob.y}px)`,
-              }}
-              className="w-11 h-11 rounded-full bg-surface-container-high/90 border-2 border-secondary/85 shadow-lg pointer-events-none transition-transform duration-75 ease-out"
+              ref={joyKnobRef}
+              className="w-11 h-11 rounded-full bg-surface-container-high/90 border-2 border-secondary/85 shadow-lg pointer-events-none will-change-transform"
             />
           </div>
         )}
@@ -1637,6 +1878,7 @@ export function LaunchModal({
         {/* 2. COD Mobile Primary FIRE Button (+attack + Real-Time Camera Rotation) */}
         {status === 'running' && (
           <button
+            ref={fireBtnRef}
             type="button"
             aria-label="Disparar y apuntar"
             onPointerDown={handleFireDown}
@@ -1646,11 +1888,7 @@ export function LaunchModal({
               transform: `translate(-50%, -50%) scale(${state.fireLayout.scale})`,
               opacity: state.fireLayout.opacity,
             }}
-            className={`absolute w-16 h-16 rounded-full z-20 touch-none flex flex-col items-center justify-center gap-0.5 shadow-xl border-2 transition-colors ${
-              isFiring
-                ? 'bg-secondary-container text-on-secondary-container border-primary ring-4 ring-secondary/50'
-                : 'bg-primary-container/90 text-on-primary-container border-outline'
-            }`}
+            className="absolute w-16 h-16 rounded-full z-20 touch-none flex flex-col items-center justify-center gap-0.5 shadow-xl border-2 transition-colors bg-primary-container/90 text-on-primary-container border-outline"
           >
             <BulletFireIcon className="w-6 h-6" />
             <span className="font-mono text-[8px] font-bold tracking-wider">FIRE</span>
@@ -1660,6 +1898,7 @@ export function LaunchModal({
         {/* 3. COD Mobile Optional ALT-FIRE / Scope Button (+altattack + Camera Rotation) */}
         {status === 'running' && state.altFireEnabled && (
           <button
+            ref={altFireBtnRef}
             type="button"
             aria-label="Disparo secundario y apuntar"
             onPointerDown={handleAltFireDown}
@@ -1669,11 +1908,7 @@ export function LaunchModal({
               transform: `translate(-50%, -50%) scale(${state.altFireLayout.scale})`,
               opacity: state.altFireLayout.opacity,
             }}
-            className={`absolute w-13 h-13 rounded-full z-20 touch-none flex flex-col items-center justify-center gap-0.5 shadow-lg border-2 transition-colors ${
-              isAltFiring
-                ? 'bg-secondary-container text-on-secondary-container border-primary ring-2 ring-secondary/60'
-                : 'bg-surface-container-high/85 text-secondary border-secondary/75'
-            }`}
+            className="absolute w-13 h-13 rounded-full z-20 touch-none flex flex-col items-center justify-center gap-0.5 shadow-lg border-2 transition-colors bg-surface-container-high/85 text-secondary border-secondary/75"
           >
             <AltFireScopeIcon className="w-4 h-4" />
             <span className="font-mono text-[7px] font-bold">ALT</span>
@@ -1740,6 +1975,7 @@ export function LaunchModal({
         {/* 7. Radial Weapon Wheel Button (ARMAS -> Slots 1..7) */}
         {status === 'running' && state.weaponsEnabled && (
           <button
+            ref={weaponsBtnRef}
             type="button"
             aria-label="Rueda de armas (1-7)"
             onPointerDown={handleWeaponsDown}
@@ -1749,19 +1985,15 @@ export function LaunchModal({
               transform: `translate(-50%, -50%) scale(${state.weaponsLayout.scale})`,
               opacity: state.weaponsLayout.opacity,
             }}
-            className={`absolute w-13 h-13 rounded-full z-20 touch-none flex flex-col items-center justify-center gap-0.5 shadow-lg border-2 transition-colors ${
-              weaponWheel
-                ? 'bg-secondary-container text-on-secondary-container border-primary ring-2 ring-secondary/60'
-                : 'bg-surface-container/80 border-secondary/75 text-secondary'
-            }`}
+            className="absolute w-13 h-13 rounded-full z-20 touch-none flex flex-col items-center justify-center gap-0.5 shadow-lg border-2 transition-colors bg-surface-container/80 border-secondary/75 text-secondary"
           >
             <WeaponWheelIcon className="w-4 h-4" />
             <span className="font-mono text-[7px] font-bold">ARMAS</span>
           </button>
         )}
 
-        {/* Radial Weapon Wheel Overlay (Active while holding ARMAS) */}
-        {status === 'running' && weaponWheel && <WeaponWheel wheel={weaponWheel} />}
+        {/* Radial Weapon Wheel Overlay (Active while holding ARMAS via zero-rerender ref) */}
+        {status === 'running' && state.weaponsEnabled && <WeaponWheel ref={weaponWheelRef} />}
 
         {/* 8. Active Extra Mod Buttons ONLY */}
         {status === 'running' &&

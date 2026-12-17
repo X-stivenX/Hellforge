@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { forwardRef, useImperativeHandle, useRef, useState } from 'react';
 import { DOOM_WEAPON_WHEEL_SLOTS } from '../data/defaults';
 
 export const WHEEL_DEADZONE_PX = 18;
@@ -7,11 +7,16 @@ const SECTOR_COUNT = DOOM_WEAPON_WHEEL_SLOTS.length;
 const SECTOR_ANGLE = (Math.PI * 2) / SECTOR_COUNT;
 const START_ANGLE = -Math.PI / 2 - SECTOR_ANGLE / 2;
 
-export interface WeaponWheelState {
+export interface WeaponWheelGeometry {
   centerX: number;
   centerY: number;
   radius: number;
-  activeSlot: number | null;
+}
+
+export interface WeaponWheelHandle {
+  open: (geom: WeaponWheelGeometry) => void;
+  setSlot: (slot: number | null) => void;
+  close: () => number | null;
 }
 
 function readSafeAreaInsetsPx(): {
@@ -45,7 +50,7 @@ function readSafeAreaInsetsPx(): {
 export function computeWeaponWheelGeometry(
   anchorX: number,
   anchorY: number
-): { centerX: number; centerY: number; radius: number } {
+): WeaponWheelGeometry {
   const vw = window.innerWidth || 640;
   const vh = window.innerHeight || 360;
   const insets = readSafeAreaInsetsPx();
@@ -105,22 +110,105 @@ function buildWedgePath(
   ].join(' ');
 }
 
-interface WeaponWheelProps {
-  wheel: WeaponWheelState;
-}
+export const WeaponWheel = forwardRef<WeaponWheelHandle>(function WeaponWheel(_, ref) {
+  const [geom, setGeom] = useState<WeaponWheelGeometry | null>(null);
+  const activeSlotRef = useRef<number | null>(null);
+  const geomRef = useRef<WeaponWheelGeometry | null>(null);
 
-export function WeaponWheel({ wheel }: WeaponWheelProps) {
-  const { centerX, centerY, radius, activeSlot } = wheel;
+  const pathRefs = useRef<(SVGPathElement | null)[]>([]);
+  const numRefs = useRef<(SVGTextElement | null)[]>([]);
+  const lblRefs = useRef<(SVGTextElement | null)[]>([]);
+  const hubCircleRef = useRef<SVGCircleElement | null>(null);
+  const hubSlotRef = useRef<HTMLSpanElement | null>(null);
+  const hubNameRef = useRef<HTMLSpanElement | null>(null);
+
+  const paintSlotDom = (nextSlot: number | null) => {
+    const activeGeom = geomRef.current;
+    if (!activeGeom) return;
+    const size = activeGeom.radius * 2 + 16;
+    const c = size / 2;
+    const innerR = Math.round(activeGeom.radius * 0.32);
+    const outerR = activeGeom.radius - 2;
+    const gap = 0.028;
+
+    DOOM_WEAPON_WHEEL_SLOTS.forEach((item, idx) => {
+      const isActive = nextSlot === item.slot;
+      const pathEl = pathRefs.current[idx];
+      if (pathEl) {
+        const a0 = START_ANGLE + idx * SECTOR_ANGLE + gap;
+        const a1 = START_ANGLE + (idx + 1) * SECTOR_ANGLE - gap;
+        pathEl.setAttribute(
+          'd',
+          buildWedgePath(c, c, innerR, isActive ? outerR + 3 : outerR, a0, a1)
+        );
+        pathEl.setAttribute(
+          'fill',
+          isActive ? 'rgba(255, 87, 8, 0.88)' : 'rgba(22, 24, 29, 0.82)'
+        );
+        pathEl.setAttribute('stroke', isActive ? '#FFB59C' : 'rgba(91, 64, 61, 0.85)');
+        pathEl.setAttribute('stroke-width', isActive ? '2' : '1.2');
+      }
+      const numEl = numRefs.current[idx];
+      if (numEl) {
+        numEl.setAttribute('fill', isActive ? '#111317' : '#FFB59C');
+      }
+      const lblEl = lblRefs.current[idx];
+      if (lblEl) {
+        lblEl.setAttribute('fill', isActive ? '#240900' : '#E2E2E7');
+      }
+    });
+
+    const info =
+      nextSlot !== null
+        ? DOOM_WEAPON_WHEEL_SLOTS.find((s) => s.slot === nextSlot) ?? null
+        : null;
+
+    if (hubCircleRef.current) {
+      hubCircleRef.current.setAttribute(
+        'fill',
+        info ? 'rgba(36, 12, 4, 0.94)' : 'rgba(12, 14, 18, 0.9)'
+      );
+      hubCircleRef.current.setAttribute(
+        'stroke',
+        info ? '#FF5708' : 'rgba(171, 137, 133, 0.55)'
+      );
+    }
+    if (hubSlotRef.current) {
+      hubSlotRef.current.textContent = info ? `#${info.slot}` : 'ARMAS';
+    }
+    if (hubNameRef.current) {
+      hubNameRef.current.textContent = info ? info.short : 'Desliza';
+    }
+  };
+
+  useImperativeHandle(ref, () => ({
+    open: (nextGeom: WeaponWheelGeometry) => {
+      geomRef.current = nextGeom;
+      activeSlotRef.current = null;
+      setGeom(nextGeom);
+    },
+    setSlot: (nextSlot: number | null) => {
+      if (activeSlotRef.current === nextSlot) return;
+      activeSlotRef.current = nextSlot;
+      paintSlotDom(nextSlot);
+    },
+    close: () => {
+      const chosen = activeSlotRef.current;
+      activeSlotRef.current = null;
+      geomRef.current = null;
+      setGeom(null);
+      return chosen;
+    },
+  }));
+
+  if (!geom) return null;
+
+  const { centerX, centerY, radius } = geom;
   const size = radius * 2 + 16;
   const c = size / 2;
   const innerR = Math.round(radius * 0.32);
   const outerR = radius - 2;
   const labelR = (innerR + outerR) * 0.54;
-
-  const activeInfo =
-    activeSlot !== null
-      ? DOOM_WEAPON_WHEEL_SLOTS.find((s) => s.slot === activeSlot) ?? null
-      : null;
 
   return (
     <div
@@ -136,7 +224,6 @@ export function WeaponWheel({ wheel }: WeaponWheelProps) {
       }}
       className="fixed z-40 pointer-events-none select-none"
     >
-      {/* Subtle Radial Backdrop */}
       <svg
         width={size}
         height={size}
@@ -159,37 +246,27 @@ export function WeaponWheel({ wheel }: WeaponWheelProps) {
           const mid = (a0 + a1) / 2;
           const lx = c + labelR * Math.cos(mid);
           const ly = c + labelR * Math.sin(mid);
-          const isActive = activeSlot === item.slot;
 
           return (
             <g key={item.slot}>
               <path
-                d={buildWedgePath(
-                  c,
-                  c,
-                  innerR,
-                  isActive ? outerR + 3 : outerR,
-                  a0,
-                  a1
-                )}
-                fill={
-                  isActive
-                    ? 'rgba(255, 87, 8, 0.88)'
-                    : 'rgba(22, 24, 29, 0.82)'
-                }
-                stroke={
-                  isActive
-                    ? '#FFB59C'
-                    : 'rgba(91, 64, 61, 0.85)'
-                }
-                strokeWidth={isActive ? 2 : 1.2}
+                ref={(el) => {
+                  pathRefs.current[idx] = el;
+                }}
+                d={buildWedgePath(c, c, innerR, outerR, a0, a1)}
+                fill="rgba(22, 24, 29, 0.82)"
+                stroke="rgba(91, 64, 61, 0.85)"
+                strokeWidth={1.2}
               />
               <text
+                ref={(el) => {
+                  numRefs.current[idx] = el;
+                }}
                 x={lx}
                 y={ly - 4}
                 textAnchor="middle"
                 dominantBaseline="central"
-                fill={isActive ? '#111317' : '#FFB59C'}
+                fill="#FFB59C"
                 fontSize={radius < 96 ? 12 : 14}
                 fontWeight="800"
                 fontFamily="Spline Sans Mono, monospace"
@@ -197,11 +274,14 @@ export function WeaponWheel({ wheel }: WeaponWheelProps) {
                 {item.slot}
               </text>
               <text
+                ref={(el) => {
+                  lblRefs.current[idx] = el;
+                }}
                 x={lx}
                 y={ly + 9}
                 textAnchor="middle"
                 dominantBaseline="central"
-                fill={isActive ? '#240900' : '#E2E2E7'}
+                fill="#E2E2E7"
                 fontSize={radius < 96 ? 7.5 : 8.5}
                 fontWeight="700"
                 fontFamily="Exo 2, sans-serif"
@@ -212,44 +292,36 @@ export function WeaponWheel({ wheel }: WeaponWheelProps) {
           );
         })}
 
-        {/* Center Hub */}
         <circle
+          ref={hubCircleRef}
           cx={c}
           cy={c}
           r={innerR - 3}
-          fill={activeInfo ? 'rgba(36, 12, 4, 0.94)' : 'rgba(12, 14, 18, 0.9)'}
-          stroke={activeInfo ? '#FF5708' : 'rgba(171, 137, 133, 0.55)'}
+          fill="rgba(12, 14, 18, 0.9)"
+          stroke="rgba(171, 137, 133, 0.55)"
           strokeWidth={1.5}
         />
       </svg>
 
-      {/* Center Readout Label */}
       <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
         <div
           style={{ width: `${(innerR - 6) * 2}px` }}
           className="flex flex-col items-center justify-center text-center px-1"
         >
-          {activeInfo ? (
-            <>
-              <span className="font-mono text-[11px] font-bold text-secondary leading-none">
-                #{activeInfo.slot}
-              </span>
-              <span className="font-title text-[8.5px] font-bold text-on-surface uppercase leading-tight mt-0.5 truncate max-w-full">
-                {activeInfo.short}
-              </span>
-            </>
-          ) : (
-            <>
-              <span className="font-mono text-[9px] font-bold text-secondary uppercase leading-none">
-                ARMAS
-              </span>
-              <span className="font-mono text-[7px] text-on-surface-variant leading-tight mt-0.5">
-                Desliza
-              </span>
-            </>
-          )}
+          <span
+            ref={hubSlotRef}
+            className="font-mono text-[10px] font-bold text-secondary uppercase leading-none"
+          >
+            ARMAS
+          </span>
+          <span
+            ref={hubNameRef}
+            className="font-mono text-[7.5px] text-on-surface-variant uppercase leading-tight mt-0.5 truncate max-w-full"
+          >
+            Desliza
+          </span>
         </div>
       </div>
     </div>
   );
-}
+});

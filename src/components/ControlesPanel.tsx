@@ -433,55 +433,33 @@ export function ControlesPanel({
         </label>
       </div>
 
-      {/* Renderizador WebGL Seguro (Móvil <= 256 Vertex Uniforms) */}
+      {/* Renderizador WebGL2 / OpenGL ES Mínimo (Móvil <= 256 Vertex Uniforms) */}
       <div className="rounded-[6px] bg-surface-container border border-outline-variant p-3.5 flex flex-col gap-2.5">
         <div className="flex items-center gap-2 min-w-0">
           <Cpu className="w-4 h-4 text-secondary shrink-0" aria-hidden="true" />
           <div className="min-w-0">
             <h2 className="font-title text-[14px] font-bold text-on-surface uppercase truncate">
-              Renderizado WebGL Móvil
+              Renderizado WebGL2 Móvil
             </h2>
             <p className="font-body text-[11px] text-on-surface-variant">
-              Limita uniforms de vértices (&le;256) o usa renderizado por software si el shader falla.
+              Modo único seguro OpenGL ES mínimo compatible con WebGL2 (&le;256 uniforms).
             </p>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-          <button
-            type="button"
-            onClick={() => onChangeRenderMode('gles_lite')}
-            className={`px-3 py-2 rounded-[4px] border text-left transition-colors ${
-              renderMode === 'gles_lite'
-                ? 'bg-secondary-container/25 border-secondary text-on-surface'
-                : 'bg-surface-container-lowest border-outline-variant text-on-surface-variant hover:border-secondary'
-            }`}
-          >
-            <div className="font-mono text-[11px] font-bold uppercase text-secondary">
-              GLES Ligero (&le;256)
-            </div>
-            <div className="font-body text-[11px] leading-[15px] mt-0.5">
-              GLSL v100 sin bone matrices · máx. 4 luces
-            </div>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onChangeRenderMode('software')}
-            className={`px-3 py-2 rounded-[4px] border text-left transition-colors ${
-              renderMode === 'software'
-                ? 'bg-secondary-container/25 border-secondary text-on-surface'
-                : 'bg-surface-container-lowest border-outline-variant text-on-surface-variant hover:border-secondary'
-            }`}
-          >
-            <div className="font-mono text-[11px] font-bold uppercase text-secondary">
-              Software Seguro
-            </div>
-            <div className="font-body text-[11px] leading-[15px] mt-0.5">
-              vid_rendermode 1 · sin shaders complejos
-            </div>
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={() => onChangeRenderMode('gles_lite')}
+          aria-pressed={renderMode === 'gles_lite'}
+          className="px-3 py-2 rounded-[4px] border text-left transition-colors bg-secondary-container/25 border-secondary text-on-surface"
+        >
+          <div className="font-mono text-[11px] font-bold uppercase text-secondary">
+            WebGL2 / OpenGL ES Mínimo (640x360)
+          </div>
+          <div className="font-body text-[11px] leading-[15px] mt-0.5">
+            vid_rendermode 4 (GLES2) · gl_multisample 0 · gl_lights 0 · vid_vsync 0 · vid_fps 0
+          </div>
+        </button>
       </div>
 
       {/* Section 1: Mapeo de Mando */}

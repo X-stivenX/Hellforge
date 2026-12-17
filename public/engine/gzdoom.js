@@ -6451,6 +6451,10 @@ var ASM_CONSTS = {
               contextAttributes[attribute] = webGLContextAttributes[attribute];
             }
           }
+          if (typeof window != 'undefined' && window['__hfTargetCanvasSize']) {
+            contextAttributes.antialias = false;
+            contextAttributes.powerPreference = 'high-performance';
+          }
   
           // This check of existence of GL is here to satisfy Closure compiler, which yells if variable GL is referenced below but GL object is not
           // actually compiled in because application is not doing any GL operations. TODO: Ideally if GL is not being used, this function
@@ -6775,6 +6779,11 @@ var ASM_CONSTS = {
         Browser.updateResizeListeners();
       },
   updateCanvasDimensions(canvas, wNative, hNative) {
+        var forcedSize = typeof window != 'undefined' ? window['__hfTargetCanvasSize'] : null;
+        if (forcedSize && forcedSize.width > 0 && forcedSize.height > 0 && canvas === Module['canvas']) {
+          wNative = forcedSize.width;
+          hNative = forcedSize.height;
+        }
         if (wNative && hNative) {
           canvas.widthNative = wNative;
           canvas.heightNative = hNative;
@@ -6784,6 +6793,15 @@ var ASM_CONSTS = {
         }
         var w = wNative;
         var h = hNative;
+        if (forcedSize && forcedSize.width > 0 && forcedSize.height > 0 && canvas === Module['canvas']) {
+          if (canvas.width != forcedSize.width) canvas.width = forcedSize.width;
+          if (canvas.height != forcedSize.height) canvas.height = forcedSize.height;
+          if (typeof canvas.style != 'undefined') {
+            canvas.style.removeProperty("width");
+            canvas.style.removeProperty("height");
+          }
+          return;
+        }
         if (Module['forcedAspectRatio'] && Module['forcedAspectRatio'] > 0) {
           if (w/h < Module['forcedAspectRatio']) {
             w = Math.round(h * Module['forcedAspectRatio']);
@@ -11747,6 +11765,12 @@ var ASM_CONSTS = {
   var _emscripten_set_canvas_element_size = (target, width, height) => {
       var canvas = findCanvasEventTarget(target);
       if (!canvas) return -4;
+      var forcedSize = typeof window != 'undefined' ? window['__hfTargetCanvasSize'] : null;
+      if (forcedSize && forcedSize.width > 0 && forcedSize.height > 0) {
+        canvas.width = forcedSize.width;
+        canvas.height = forcedSize.height;
+        return 0;
+      }
       canvas.width = width;
       canvas.height = height;
       return 0;
@@ -11754,6 +11778,11 @@ var ASM_CONSTS = {
   
   
   var setCanvasElementSize = (target, width, height) => {
+      var forcedSize = typeof window != 'undefined' ? window['__hfTargetCanvasSize'] : null;
+      if (forcedSize && forcedSize.width > 0 && forcedSize.height > 0) {
+        width = forcedSize.width;
+        height = forcedSize.height;
+      }
       if (!target.controlTransferredOffscreen) {
         target.width = width;
         target.height = height;
@@ -11970,6 +11999,9 @@ var ASM_CONSTS = {
     };
 
   var _emscripten_get_device_pixel_ratio = () => {
+      if (typeof window != 'undefined' && window['__hfTargetCanvasSize']) {
+        return 1.0;
+      }
       return (typeof devicePixelRatio == 'number' && devicePixelRatio) || 1.0;
     };
 
@@ -11978,11 +12010,18 @@ var ASM_CONSTS = {
   var _emscripten_get_element_css_size = (target, width, height) => {
       target = findEventTarget(target);
       if (!target) return -4;
-  
+
+      var forcedSize = typeof window != 'undefined' ? window['__hfTargetCanvasSize'] : null;
+      if (forcedSize && forcedSize.width > 0 && forcedSize.height > 0 && target === Module['canvas']) {
+        HEAPF64[((width)>>3)] = forcedSize.width;
+        HEAPF64[((height)>>3)] = forcedSize.height;
+        return 0;
+      }
+
       var rect = getBoundingClientRect(target);
       HEAPF64[((width)>>3)] = rect.width;
       HEAPF64[((height)>>3)] = rect.height;
-  
+
       return 0;
     };
 

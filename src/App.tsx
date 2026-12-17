@@ -108,14 +108,8 @@ export default function App() {
             ? selectedSaveObj.fileName
             : null;
 
-        const fallbackRender = sessionStorage.getItem('hf_render_fallback');
-        if (fallbackRender === 'software') {
-          sessionStorage.removeItem('hf_render_fallback');
-        }
-        const hydratedRenderMode: RenderMode =
-          fallbackRender === 'software'
-            ? 'software'
-            : config?.renderMode ?? 'gles_lite';
+        sessionStorage.removeItem('hf_render_fallback');
+        const hydratedRenderMode: RenderMode = 'gles_lite';
 
         const hydratedButtons: ExtraModButton[] =
           config?.extraButtons !== undefined

@@ -236,8 +236,16 @@ export function buildGzdoomArgs(state: LauncherState): string[] {
   }
 
   args.push(
+    '-savedir',
+    '/saves',
     '-exec',
     'autoexec.cfg',
+    '+vid_preferbackend',
+    '1',
+    '+vid_rendermode',
+    '4',
+    '+gl_es',
+    '1',
     '+gles_force_glsl_v100',
     '1',
     '+gles_max_lights_per_surface',
@@ -251,13 +259,16 @@ export function buildGzdoomArgs(state: LauncherState): string[] {
     '+gl_ssao',
     '0',
     '+gl_multisample',
-    '1',
+    '0',
+    '+gl_texture_filter',
+    '0',
+    '+vid_vsync',
+    '0',
+    '+vid_fps',
+    '0',
     '+cl_maxdecals',
     '64'
   );
-  if (state.renderMode === 'software') {
-    args.push('+vid_rendermode', '1');
-  }
   return args;
 }
 
@@ -272,22 +283,30 @@ export function buildAutoexecCfg(state: LauncherState): string {
     '// HELLFORGE GZDoom Auto-Generated Configuration (COD Mobile Dual-Thumb Freelook)',
     '// Ruta Android: /storage/emulated/0/HellforgeDoom/config/autoexec.cfg',
     '',
-    '// Optimización automática Android + WebGL móvil (<= 256 vertex uniform vectors)',
+    '// Renderizador WebGL2 / OpenGL ES mínimo estable (640x360 sin efectos)',
+    'vid_preferbackend 1',
+    'vid_rendermode 4',
+    'gl_es 1',
     'gles_force_glsl_v100 1',
     'gles_max_lights_per_surface 4',
     'gles_glsl_precision 0',
+    'gl_multisample 0',
+    'gl_bloom 0',
+    'gl_ssao 0',
     'gl_lights 0',
     'gl_dynlight_shader 0',
     'r_dynlights 0',
     'gl_light_shadowmap 0',
     'gl_light_models 0',
-    'gl_bloom 0',
-    'gl_ssao 0',
     'gl_lens 0',
     'gl_fxaa 0',
-    'gl_multisample 1',
+    'gl_texture_filter 0',
+    'gl_texture_filter_anisotropic 1',
+    'gl_menu_blur 0',
+    'vid_vsync 0',
+    'vid_fps 0',
     'cl_maxdecals 64',
-    ...(state.renderMode === 'software' ? ['vid_rendermode 1'] : []),
+    'save_dir "/saves"',
     '',
     '// Cámara libre + Joystick izquierdo (Movimiento) + Disparo COD Mobile',
     'freelook 1',

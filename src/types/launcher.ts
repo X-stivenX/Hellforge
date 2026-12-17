@@ -1,5 +1,5 @@
 export type TabId = 'mods' | 'partidas' | 'controles';
-export type RenderMode = 'gles_lite' | 'software';
+export type RenderMode = 'gles_lite';
 
 export interface TouchLayoutRect {
   x: number; // 0..100 (%)

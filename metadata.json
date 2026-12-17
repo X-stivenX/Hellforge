@@ -1,0 +1,6 @@
+{
+  "name": "HELLFORGE",
+  "description": "GZDoom launcher, mod load-order manager, .zds save profile loader, and custom touch/gamepad autoexec.cfg configurator.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

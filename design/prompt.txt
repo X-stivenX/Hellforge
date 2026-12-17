@@ -1,0 +1,18 @@
+Actúa como un desarrollador senior de Android especializado en Jetpack Compose y motores nativos en C++ (Android NDK / SDL2).
+Basándote exactamente en el diseño visual HELLFORGE de las imágenes adjuntas (colores, tipografía, tarjetas de IWAD, lista de orden de carga con flechas y switches, pestañas inferiores y botón 'LANZAR DOOM'), quiero construir una aplicación Android independiente que integre el motor open-source GZDoom en su interior.
+Necesito que dividamos el trabajo en módulos limpios y funcionales:
+Módulo 1: Interfaz Completa en Kotlin + Jetpack Compose
+
+
+Replica fielmente la UI de HELLFORGE: selector horizontal de IWADs (DOOM.WAD, DOOM2.WAD, DOOM64.WAD + botón para importar nuevos), lista reordenable de mods (.pk3 / .wad) con switches activos, pestaña de Partidas (leyendo archivos .zds) y pestaña de Controles.
+
+Sistema de Botones Dinámicos para Mods: En la pestaña de Controles, permite crear nuevos botones personalizados (ej. 'Patada', 'Recarga', 'Granada') asignándoles un nombre, un comando de consola de GZDoom (como +user1, kick, +reload) y guardando los bind automáticamente en un archivo autoexec.cfg. Además, permite que estos botones aparezcan como controles táctiles flotantes en pantalla durante el juego.
+Módulo 2: Gestión de Almacenamiento Local
+
+
+Crea un gestor de carpetas en Android (/storage/emulated/0/HellforgeDoom/ con subcarpetas iwads, mods, saves, config) usando Storage Access Framework para importar archivos fácilmente desde el teléfono.
+Módulo 3: Integración Nativa del Motor (JNI + SDL2 / GZDoom)
+
+
+Dame la estructura del proyecto (build.gradle.kts, CMakeLists.txt y puente JNI en Kotlin/C++) para lanzar la Activity nativa del motor al pulsar 'LANZAR DOOM', pasándole los argumentos reales (-iwad, -file en el orden exacto de la lista, -loadgame si se eligió partida, y -exec autoexec.cfg).
+Empieza entregándome la estructura completa de carpetas del proyecto y el código completo de HELLFORGE UI + Gestión de Archivos y Controles (autoexec.cfg) listo para pegar en Android Studio. You can hotlink images from the html

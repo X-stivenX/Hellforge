@@ -1,0 +1,535 @@
+<!DOCTYPE html><html lang="es" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>HELLFORGE — Controles</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="6a1d7118d5288989===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#FFB4AB',
+        'on-primary': '#690005',
+        'primary-container': '#B71C1C',
+        'on-primary-container': '#FFCAC4',
+        'secondary': '#FFB59C',
+        'on-secondary': '#5C1900',
+        'secondary-container': '#FF5708',
+        'on-secondary-container': '#511500',
+        'tertiary': '#A0CAFF',
+        'on-tertiary': '#003259',
+        'tertiary-container': '#0060A4',
+        'on-tertiary-container': '#BED9FF',
+        'error': '#FFB3AD',
+        'on-error': '#68000A',
+        'error-container': '#930013',
+        'on-error-container': '#FFDAD7',
+        'background': '#111317',
+        'on-background': '#E2E2E7',
+        'surface': '#111317',
+        'surface-dim': '#111317',
+        'surface-bright': '#37393D',
+        'surface-container-lowest': '#0C0E12',
+        'surface-container-low': '#1A1C20',
+        'surface-container': '#1E2024',
+        'surface-container-high': '#282A2E',
+        'surface-container-highest': '#333539',
+        'on-surface': '#E2E2E7',
+        'surface-variant': '#5B403D',
+        'on-surface-variant': '#E4BEB9',
+        'outline': '#AB8985',
+        'outline-variant': '#5B403D',
+        'inverse-surface': '#E2E2E7',
+        'inverse-on-surface': '#2E3035',
+        'inverse-primary': '#B91D1D',
+        'shadow': '#000000',
+        'scrim': '#000000',
+      },
+      borderRadius: {
+        'xs': '2px',
+        'sm': '4px',
+        'DEFAULT': '6px',
+        'md': '8px',
+        'lg': '12px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '24px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Exo 2"', 'sans-serif'],
+        'headline': ['"Exo 2"', 'sans-serif'],
+        'title': ['"Exo 2"', 'sans-serif'],
+        'body': ['"Recursive"', 'sans-serif'],
+        'label': ['"Exo 2"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '40px', letterSpacing: '-0.5px', fontWeight: '800' }],
+        'display-lg-mobile': ['28px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '800' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '0.2px', fontWeight: '700' }],
+        'headline-md': ['18px', { lineHeight: '24px', letterSpacing: '0.3px', fontWeight: '700' }],
+        'title-md': ['15px', { lineHeight: '20px', letterSpacing: '0.4px', fontWeight: '700' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '18px', letterSpacing: '0.8px', fontWeight: '700' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.5px', fontWeight: '600' }],
+        'mono-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '200ms',
+        'surface-exit': '140ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Exo+2:wght@600;700;800&amp;family=Recursive:wght@400;500;600&amp;family=Spline+Sans+Mono:wght@500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="bg-surface text-on-surface antialiased">
+  <div class="min-h-screen flex flex-col bg-surface max-w-md mx-auto relative border-x border-outline-variant">
+
+    <!-- Cabecera superior: Marca + Selector rápido de juego base (IWAD) -->
+    <header class="bg-surface-container-lowest border-b border-outline-variant pt-gutter-md pb-gutter-lg flex flex-col gap-gutter-md">
+      <div class="px-page-margin flex items-center justify-between gap-gutter-sm">
+        <div class="flex items-center gap-gutter-sm">
+          <span class="inline-flex items-center justify-center w-8 h-8 rounded-sm bg-primary-container text-on-primary-container border border-outline">
+            <span class="material-symbols-outlined text-headline-md" aria-hidden="true">skull</span>
+          </span>
+          <div class="flex flex-col">
+            <h1 data-design-text-token="headline-md" class="font-headline text-headline-md text-on-surface tracking-wider uppercase">HELLFORGE</h1>
+            <span data-design-text-token="label-sm" class="font-mono text-label-sm text-secondary">GZDOOM 4.12 · ANDROID</span>
+          </div>
+        </div>
+        <div class="px-gutter-sm py-gutter-xs rounded-xs bg-surface-container border border-outline-variant flex items-center gap-gutter-xs">
+          <span class="material-symbols-outlined text-body-sm text-secondary" aria-hidden="true">disc_full</span>
+          <span id="active-iwad-badge" data-design-text-token="label-sm" class="font-mono text-label-sm text-on-surface">DOOM.WAD</span>
+        </div>
+      </div>
+
+      <!-- Tarjetas horizontales deslizables de IWAD -->
+      <section aria-label="Selector rápido de juego base" class="flex flex-col gap-gutter-sm">
+        <div class="px-page-margin flex items-center justify-between">
+          <h2 data-design-text-token="label-sm" class="font-mono text-label-sm text-on-surface-variant uppercase tracking-wider">Juego Base (IWAD)</h2>
+          <span data-design-text-token="label-sm" class="font-mono text-label-sm text-outline">4 disponibles</span>
+        </div>
+
+        <div id="iwad-carousel" class="flex items-stretch gap-gutter-md overflow-x-auto no-scrollbar px-page-margin pb-gutter-xs snap-x">
+          <!-- Doom 1 (Activo) -->
+          <button type="button" data-component-id="card-interactive-2" data-component-type="card" data-component-variant="interactive" data-iwad="Doom 1" data-wad-file="DOOM.WAD" aria-pressed="true" class="iwad-card snap-start shrink-0 w-36 rounded bg-surface-container-high border-2 border-secondary-container overflow-hidden flex flex-col text-left transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary">
+            <div class="h-16 w-full bg-surface-container-lowest relative overflow-hidden">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrAcCkeYByRxIEOhHtmtmYDuSNFdyZPmbOHoQABmi-ZitDsIbnigz4AUP71pwITPrMRRflQNkUk1ejecYCi9qlh4R-D3aoi6kUKKsonedG8woch03ph7XN3tJPRwJyeAcrHyG2xpSCew-RZXZe4-efM09BllzEZWrc9Kc8S6sriF6MT4gNOKksovWpwx-ZUMnl098u-cDt5IXpogOl3h9Nsgeo_WwAWBLgfkwx597KNpt1e86cw" alt="Portada de Doom 1" class="w-full h-full object-cover" data-stitch-original-src="02116080c54b12d4===../../images/iwad_doom1.jpg">
+            </div>
+            <div class="p-gutter-sm flex flex-col gap-gutter-xs">
+              <span data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Doom 1</span>
+              <span data-design-text-token="label-sm" class="font-mono text-label-sm text-secondary">DOOM.WAD</span>
+            </div>
+          </button>
+
+          <!-- Doom 2 -->
+          <button type="button" data-component-id="card-interactive-2" data-component-type="card" data-component-variant="interactive" data-iwad="Doom 2" data-wad-file="DOOM2.WAD" aria-pressed="false" class="iwad-card snap-start shrink-0 w-36 rounded bg-surface-container border border-outline-variant overflow-hidden flex flex-col text-left transition-colors duration-state-change ease-state-change hover:border-outline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary">
+            <div class="h-16 w-full bg-surface-container-lowest relative overflow-hidden">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrA9YTYDobkq35DOdOLM-INcO2z-WoMihtopBgd0Dd1bO4MLCfObGM-2vpxtYq9P6EVn4tRWS0Nv-UxxpjA2h5TvKaImwmgYPOeVgHXw4efIg7DNkwNvjVcj4XNJ2yPtEJSVtw3iDJRZ1s0xFvPacx7Oh58nyMy7rC_RhxIQ3D5qs5Nx0HED1kakfHb7Qa1UDLMQbKJCj50o1k4hTxhWKRwmS96h7d-3asjPKUZnwKzIEJPtM10" alt="Portada de Doom 2" class="w-full h-full object-cover" data-stitch-original-src="633344bddb2d7ab4===../../images/iwad_doom2.jpg">
+            </div>
+            <div class="p-gutter-sm flex flex-col gap-gutter-xs">
+              <span data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Doom 2</span>
+              <span data-design-text-token="label-sm" class="font-mono text-label-sm text-on-surface-variant">DOOM2.WAD</span>
+            </div>
+          </button>
+
+          <!-- Doom 64 -->
+          <button type="button" data-component-id="card-interactive-2" data-component-type="card" data-component-variant="interactive" data-iwad="Doom 64" data-wad-file="DOOM64.WAD" aria-pressed="false" class="iwad-card snap-start shrink-0 w-36 rounded bg-surface-container border border-outline-variant overflow-hidden flex flex-col text-left transition-colors duration-state-change ease-state-change hover:border-outline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary">
+            <div class="h-16 w-full bg-surface-container-lowest relative overflow-hidden">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrAtWSt1eepYf6Dx8pTWWepqC0TgTNhEkHOQN1iEMr6fFGataFBhDt5xUz82rG-nRTg9Ahye2YjJdCOGFU_Qxfw4mnmplRNcseXEOdcMnXbTfYVw2PCr5Bqm_VM5bbXsfSqU6FBPgIb0zcuXpPtpr8Uen-C8qXxKEHA4vxxjnSOBlSSf2WxyeuCtfNHJAi8Esu5fhKThOwJ3Tnxk32WUn_FEwFJcihH0jriBCXhV9oxD69uSKm8" alt="Portada de Doom 64" class="w-full h-full object-cover" data-stitch-original-src="4332f094b519fc33===../../images/iwad_doom64.jpg">
+            </div>
+            <div class="p-gutter-sm flex flex-col gap-gutter-xs">
+              <span data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Doom 64</span>
+              <span data-design-text-token="label-sm" class="font-mono text-label-sm text-on-surface-variant">DOOM64.WAD</span>
+            </div>
+          </button>
+
+          <!-- + Añadir IWAD -->
+          <button type="button" data-component-id="card-interactive-2" data-component-type="card" data-component-variant="interactive" class="snap-start shrink-0 w-36 rounded bg-surface-container-low border border-dashed border-outline flex flex-col items-center justify-center gap-gutter-sm p-gutter-md text-center transition-colors duration-state-change ease-state-change hover:bg-surface-container hover:border-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary">
+            <span class="material-symbols-outlined text-headline-lg text-secondary" aria-hidden="true">add_box</span>
+            <span data-design-text-token="label-sm" class="font-mono text-label-sm text-on-surface">+ Añadir IWAD</span>
+          </button>
+        </div>
+      </section>
+    </header>
+
+    <!-- Área central: Pestaña 'Controles' -->
+    <main class="flex-1 flex flex-col px-page-margin pt-gutter-lg pb-gutter-xl gap-gutter-xl">
+
+      <!-- Sección 1: Mapear Botones de Mando Bluetooth -->
+      <section class="flex flex-col gap-gutter-md">
+        <div class="flex items-center justify-between gap-gutter-sm">
+          <div class="flex flex-col gap-gutter-xs">
+            <h2 data-design-text-token="title-md" class="font-title text-title-md text-on-surface uppercase">Mapeo de Mando</h2>
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">Toca un botón físico para reasignar su comando.</p>
+          </div>
+          <span data-design-text-token="label-sm" class="font-mono text-label-sm px-gutter-sm py-gutter-xs rounded-xs bg-surface-container-high text-secondary border border-outline-variant shrink-0">BT CONECTADO</span>
+        </div>
+
+        <div data-component-id="table-standard" data-component-type="table" data-component-variant="standard" class="w-full rounded bg-surface-container border border-outline-variant overflow-hidden">
+          <table class="w-full text-left border-collapse">
+            <thead class="bg-surface-container-high border-b border-outline-variant">
+              <tr>
+                <th scope="col" class="px-gutter-md py-gutter-sm">
+                  <span data-design-text-token="label-sm" class="font-mono text-label-sm text-on-surface-variant uppercase">Acción</span>
+                </th>
+                <th scope="col" class="px-gutter-md py-gutter-sm">
+                  <span data-design-text-token="label-sm" class="font-mono text-label-sm text-on-surface-variant uppercase">Comando</span>
+                </th>
+                <th scope="col" class="px-gutter-md py-gutter-sm text-right">
+                  <span data-design-text-token="label-sm" class="font-mono text-label-sm text-on-surface-variant uppercase">Botón Mando</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-outline-variant">
+              <tr>
+                <td class="px-gutter-md py-gutter-md">
+                  <span data-design-text-token="body-md" class="font-body text-body-md text-on-surface">Disparo Alt.</span>
+                </td>
+                <td class="px-gutter-md py-gutter-md">
+                  <span data-design-text-token="label-sm" class="font-mono text-label-sm text-on-surface-variant">+altattack</span>
+                </td>
+                <td class="px-gutter-md py-gutter-md text-right">
+                  <button type="button" class="rebind-btn font-mono text-mono-md px-gutter-sm py-gutter-xs rounded-xs bg-surface-container-lowest text-secondary border border-outline-variant hover:border-secondary">
+                    <span data-design-text-token="mono-md">L2 / LT</span>
+                  </button>
+                </td>
+              </tr>
+              <tr>
+                <td class="px-gutter-md py-gutter-md">
+                  <span data-design-text-token="body-md" class="font-body text-body-md text-on-surface">Interactuar</span>
+                </td>
+                <td class="px-gutter-md py-gutter-md">
+                  <span data-design-text-token="label-sm" class="font-mono text-label-sm text-on-surface-variant">+use</span>
+                </td>
+                <td class="px-gutter-md py-gutter-md text-right">
+                  <button type="button" class="rebind-btn font-mono text-mono-md px-gutter-sm py-gutter-xs rounded-xs bg-surface-container-lowest text-secondary border border-outline-variant hover:border-secondary">
+                    <span data-design-text-token="mono-md">A / Cruz</span>
+                  </button>
+                </td>
+              </tr>
+              <tr>
+                <td class="px-gutter-md py-gutter-md">
+                  <span data-design-text-token="body-md" class="font-body text-body-md text-on-surface">Cambiar Arma</span>
+                </td>
+                <td class="px-gutter-md py-gutter-md">
+                  <span data-design-text-token="label-sm" class="font-mono text-label-sm text-on-surface-variant">weapnext</span>
+                </td>
+                <td class="px-gutter-md py-gutter-md text-right">
+                  <button type="button" class="rebind-btn font-mono text-mono-md px-gutter-sm py-gutter-xs rounded-xs bg-surface-container-lowest text-secondary border border-outline-variant hover:border-secondary">
+                    <span data-design-text-token="mono-md">Y / Triáng.</span>
+                  </button>
+                </td>
+              </tr>
+              <tr>
+                <td class="px-gutter-md py-gutter-md">
+                  <span data-design-text-token="body-md" class="font-body text-body-md text-on-surface">Automapa</span>
+                </td>
+                <td class="px-gutter-md py-gutter-md">
+                  <span data-design-text-token="label-sm" class="font-mono text-label-sm text-on-surface-variant">togglemap</span>
+                </td>
+                <td class="px-gutter-md py-gutter-md text-right">
+                  <button type="button" class="rebind-btn font-mono text-mono-md px-gutter-sm py-gutter-xs rounded-xs bg-surface-container-lowest text-on-surface border border-outline-variant hover:border-secondary">
+                    <span data-design-text-token="mono-md">Select</span>
+                  </button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Sección 2: Botones Extra de Mods -->
+      <section class="flex flex-col gap-gutter-md">
+        <div class="flex items-center justify-between gap-gutter-sm">
+          <div class="flex flex-col gap-gutter-xs">
+            <h2 data-design-text-token="title-md" class="font-title text-title-md text-on-surface uppercase">Botones Extra de Mods</h2>
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">Controles táctiles en pantalla para Brutal Doom y otros mods.</p>
+          </div>
+          <span id="extra-buttons-count" data-design-text-token="label-sm" class="font-mono text-label-sm tabular-nums px-gutter-sm py-gutter-xs rounded-xs bg-primary-container text-on-primary-container border border-outline shrink-0">3 ACTIVOS</span>
+        </div>
+
+        <div id="extra-buttons-list" class="flex flex-col gap-gutter-sm">
+          <!-- Patada -->
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="p-gutter-md rounded bg-surface-container border border-outline-variant flex items-center justify-between gap-gutter-sm">
+            <div class="flex flex-col gap-gutter-xs min-w-0">
+              <div class="flex items-center gap-gutter-sm">
+                <h3 data-design-text-token="title-md" class="font-title text-title-md text-on-surface truncate">Patada</h3>
+                <span data-design-text-token="label-sm" class="font-mono text-label-sm px-gutter-xs rounded-xs bg-surface-container-highest text-secondary">+user1</span>
+              </div>
+              <p data-design-text-token="body-sm" class="font-mono text-body-sm text-on-surface-variant">Posición: Inf. Derecha · Mando: L1</p>
+            </div>
+            <button data-component-id="toggle-standard" data-component-type="toggle" data-component-variant="standard" type="button" role="switch" aria-checked="true" aria-label="Mostrar botón Patada en pantalla" class="extra-switch relative inline-flex h-6 w-11 shrink-0 items-center rounded-sm bg-secondary-container border border-secondary p-gutter-xs transition-colors duration-state-change ease-state-change">
+              <span class="switch-thumb inline-block h-4 w-4 rounded-xs bg-on-secondary-container transition-transform duration-state-change ease-state-change translate-x-5"></span>
+            </button>
+          </article>
+
+          <!-- Recarga -->
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="p-gutter-md rounded bg-surface-container border border-outline-variant flex items-center justify-between gap-gutter-sm">
+            <div class="flex flex-col gap-gutter-xs min-w-0">
+              <div class="flex items-center gap-gutter-sm">
+                <h3 data-design-text-token="title-md" class="font-title text-title-md text-on-surface truncate">Recarga</h3>
+                <span data-design-text-token="label-sm" class="font-mono text-label-sm px-gutter-xs rounded-xs bg-surface-container-highest text-secondary">+reload</span>
+              </div>
+              <p data-design-text-token="body-sm" class="font-mono text-body-sm text-on-surface-variant">Posición: Der. Centro · Mando: X</p>
+            </div>
+            <button data-component-id="toggle-standard" data-component-type="toggle" data-component-variant="standard" type="button" role="switch" aria-checked="true" aria-label="Mostrar botón Recarga en pantalla" class="extra-switch relative inline-flex h-6 w-11 shrink-0 items-center rounded-sm bg-secondary-container border border-secondary p-gutter-xs transition-colors duration-state-change ease-state-change">
+              <span class="switch-thumb inline-block h-4 w-4 rounded-xs bg-on-secondary-container transition-transform duration-state-change ease-state-change translate-x-5"></span>
+            </button>
+          </article>
+
+          <!-- Granadas -->
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="p-gutter-md rounded bg-surface-container border border-outline-variant flex items-center justify-between gap-gutter-sm">
+            <div class="flex flex-col gap-gutter-xs min-w-0">
+              <div class="flex items-center gap-gutter-sm">
+                <h3 data-design-text-token="title-md" class="font-title text-title-md text-on-surface truncate">Granadas</h3>
+                <span data-design-text-token="label-sm" class="font-mono text-label-sm px-gutter-xs rounded-xs bg-surface-container-highest text-secondary">+user2</span>
+              </div>
+              <p data-design-text-token="body-sm" class="font-mono text-body-sm text-on-surface-variant">Posición: Sup. Derecha · Mando: R1</p>
+            </div>
+            <button data-component-id="toggle-standard" data-component-type="toggle" data-component-variant="standard" type="button" role="switch" aria-checked="true" aria-label="Mostrar botón Granadas en pantalla" class="extra-switch relative inline-flex h-6 w-11 shrink-0 items-center rounded-sm bg-secondary-container border border-secondary p-gutter-xs transition-colors duration-state-change ease-state-change">
+              <span class="switch-thumb inline-block h-4 w-4 rounded-xs bg-on-secondary-container transition-transform duration-state-change ease-state-change translate-x-5"></span>
+            </button>
+          </article>
+        </div>
+
+        <!-- Panel de creación de nuevo botón (visible al tocar '+ Crear Nuevo Botón') -->
+        <form id="new-button-form" hidden class="p-gutter-md rounded bg-surface-container-high border border-secondary-container flex flex-col gap-gutter-md">
+          <div class="flex items-center justify-between">
+            <h3 data-design-text-token="title-md" class="font-title text-title-md text-secondary uppercase">Nuevo Botón de Mod</h3>
+            <button type="button" id="close-new-btn-form" aria-label="Cerrar formulario" class="text-on-surface-variant hover:text-on-surface">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">close</span>
+            </button>
+          </div>
+
+          <div class="flex flex-col gap-gutter-xs">
+            <label for="btn-name-input" data-design-text-token="label-sm" class="font-mono text-label-sm text-on-surface-variant uppercase">Nombre del botón</label>
+            <input id="btn-name-input" type="text" placeholder="Ej. Linterna / Dual Wield" class="w-full rounded-sm bg-surface-container-lowest border border-outline-variant px-gutter-md py-gutter-sm font-body text-body-md text-on-surface focus:border-secondary focus:ring-0">
+          </div>
+
+          <div class="flex flex-col gap-gutter-xs">
+            <label for="btn-cmd-input" data-design-text-token="label-sm" class="font-mono text-label-sm text-on-surface-variant uppercase">Comando GZDoom</label>
+            <input id="btn-cmd-input" type="text" placeholder="Ej. +user3 / toggle flashlight" class="w-full rounded-sm bg-surface-container-lowest border border-outline-variant px-gutter-md py-gutter-sm font-mono text-mono-md text-secondary focus:border-secondary focus:ring-0">
+          </div>
+
+          <div class="flex flex-col gap-gutter-xs">
+            <label for="btn-pos-select" data-design-text-token="label-sm" class="font-mono text-label-sm text-on-surface-variant uppercase">Posición en pantalla</label>
+            <select id="btn-pos-select" class="w-full rounded-sm bg-surface-container-lowest border border-outline-variant px-gutter-md py-gutter-sm font-body text-body-md text-on-surface focus:border-secondary focus:ring-0">
+              <option value="Inf. Derecha">Inf. Derecha</option>
+              <option value="Der. Centro">Der. Centro</option>
+              <option value="Sup. Derecha">Sup. Derecha</option>
+              <option value="Inf. Izquierda">Inf. Izquierda</option>
+              <option value="Sup. Izquierda">Sup. Izquierda</option>
+            </select>
+          </div>
+
+          <button type="submit" class="w-full py-gutter-sm px-gutter-md rounded-sm bg-secondary-container text-on-secondary-container border border-secondary hover:bg-primary-container hover:text-on-primary-container transition-colors duration-state-change ease-state-change">
+            <span data-design-text-token="label-lg" class="font-label text-label-lg uppercase">Guardar Botón</span>
+          </button>
+        </form>
+
+        <!-- Botón '+ Crear Nuevo Botón' -->
+        <button id="open-new-btn-form" data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" class="w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-md rounded bg-surface-container-high text-on-surface border border-outline-variant transition-colors duration-state-change ease-state-change hover:bg-surface-bright hover:border-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary active:scale-95">
+          <span class="material-symbols-outlined text-title-md text-secondary" aria-hidden="true">add_circle</span>
+          <span data-design-text-token="label-lg" class="font-label text-label-lg">+ Crear Nuevo Botón</span>
+        </button>
+      </section>
+
+    </main>
+
+    <!-- Dock inferior fijo: Barra de navegación (3 pestañas) + Botón de acción 'LANZAR DOOM' -->
+    <footer class="sticky bottom-0 z-20 bg-surface-container-lowest border-t border-outline-variant flex flex-col">
+      <!-- Barra de navegación inferior con 3 pestañas -->
+      <nav aria-label="Navegación principal" data-component-id="tabs-with-icon" data-component-type="tabs" data-component-variant="with-icon">
+        <div role="tablist" aria-label="Secciones del launcher" class="grid grid-cols-3 bg-surface-container-lowest border-b border-outline-variant">
+          <button role="tab" id="tab-mods" aria-selected="false" tabindex="-1" class="nav-tab flex flex-col items-center justify-center gap-gutter-xs py-gutter-sm border-t-2 border-transparent text-on-surface-variant hover:text-on-surface transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-headline-md" aria-hidden="true">extension</span>
+            <span data-design-text-token="label-sm" class="font-mono text-label-sm">Mods</span>
+          </button>
+          <button role="tab" id="tab-partidas" aria-selected="false" tabindex="-1" class="nav-tab flex flex-col items-center justify-center gap-gutter-xs py-gutter-sm border-t-2 border-transparent text-on-surface-variant hover:text-on-surface transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-headline-md" aria-hidden="true">save</span>
+            <span data-design-text-token="label-sm" class="font-mono text-label-sm">Partidas</span>
+          </button>
+          <button role="tab" id="tab-controles" aria-selected="true" tabindex="0" class="nav-tab flex flex-col items-center justify-center gap-gutter-xs py-gutter-sm border-t-2 border-secondary-container text-secondary bg-surface-container-low transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-headline-md" aria-hidden="true">sports_esports</span>
+            <span data-design-text-token="label-sm" class="font-mono text-label-sm">Controles</span>
+          </button>
+        </div>
+      </nav>
+
+      <!-- Botón de acción fijo abajo: LANZAR DOOM -->
+      <div class="p-gutter-md bg-surface-container-lowest">
+        <button id="launch-cta" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" class="w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-xl py-gutter-md rounded bg-primary-container text-on-primary-container border border-outline transition-colors duration-state-change ease-state-change hover:bg-secondary-container hover:text-on-secondary-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary active:scale-95">
+          <span class="material-symbols-outlined text-headline-md" aria-hidden="true">play_arrow</span>
+          <span data-design-text-token="label-lg" class="font-label text-label-lg uppercase tracking-wider">LANZAR DOOM</span>
+        </button>
+      </div>
+    </footer>
+
+  </div>
+
+  <script>
+    (function () {
+      var iwadCards = document.querySelectorAll('.iwad-card');
+      var activeBadge = document.getElementById('active-iwad-badge');
+      iwadCards.forEach(function (card) {
+        card.addEventListener('click', function () {
+          iwadCards.forEach(function (c) {
+            c.setAttribute('aria-pressed', 'false');
+            c.classList.remove('bg-surface-container-high', 'border-2', 'border-secondary-container');
+            c.classList.add('bg-surface-container', 'border', 'border-outline-variant');
+          });
+          card.setAttribute('aria-pressed', 'true');
+          card.classList.remove('bg-surface-container', 'border', 'border-outline-variant');
+          card.classList.add('bg-surface-container-high', 'border-2', 'border-secondary-container');
+          if (activeBadge) {
+            activeBadge.textContent = card.getAttribute('data-wad-file') || 'DOOM.WAD';
+          }
+        });
+      });
+
+      var rebindBtns = document.querySelectorAll('.rebind-btn');
+      rebindBtns.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var span = btn.querySelector('span');
+          var prev = span.textContent;
+          span.textContent = 'Pulsa botón...';
+          btn.classList.add('border-secondary', 'text-primary');
+          setTimeout(function () {
+            span.textContent = prev;
+            btn.classList.remove('border-secondary', 'text-primary');
+          }, 1100);
+        });
+      });
+
+      var listEl = document.getElementById('extra-buttons-list');
+      var countEl = document.getElementById('extra-buttons-count');
+      function updateExtraCount() {
+        var switches = listEl.querySelectorAll('.extra-switch');
+        var active = 0;
+        switches.forEach(function (s) {
+          if (s.getAttribute('aria-checked') === 'true') active++;
+        });
+        if (countEl) {
+          countEl.textContent = active + ' ACTIVOS';
+        }
+      }
+
+      listEl.addEventListener('click', function (e) {
+        var sw = e.target.closest('.extra-switch');
+        if (!sw) return;
+        var next = sw.getAttribute('aria-checked') !== 'true';
+        sw.setAttribute('aria-checked', String(next));
+        var thumb = sw.querySelector('.switch-thumb');
+        if (next) {
+          sw.classList.remove('bg-surface-container-lowest', 'border-outline-variant');
+          sw.classList.add('bg-secondary-container', 'border-secondary');
+          if (thumb) {
+            thumb.classList.remove('translate-x-0', 'bg-on-surface-variant');
+            thumb.classList.add('translate-x-5', 'bg-on-secondary-container');
+          }
+        } else {
+          sw.classList.remove('bg-secondary-container', 'border-secondary');
+          sw.classList.add('bg-surface-container-lowest', 'border-outline-variant');
+          if (thumb) {
+            thumb.classList.remove('translate-x-5', 'bg-on-secondary-container');
+            thumb.classList.add('translate-x-0', 'bg-on-surface-variant');
+          }
+        }
+        updateExtraCount();
+      });
+
+      var openFormBtn = document.getElementById('open-new-btn-form');
+      var closeFormBtn = document.getElementById('close-new-btn-form');
+      var formEl = document.getElementById('new-button-form');
+      if (openFormBtn && formEl) {
+        openFormBtn.addEventListener('click', function () {
+          formEl.removeAttribute('hidden');
+          openFormBtn.setAttribute('hidden', '');
+        });
+      }
+      if (closeFormBtn && formEl && openFormBtn) {
+        closeFormBtn.addEventListener('click', function () {
+          formEl.setAttribute('hidden', '');
+          openFormBtn.removeAttribute('hidden');
+        });
+      }
+      if (formEl) {
+        formEl.addEventListener('submit', function (e) {
+          e.preventDefault();
+          var nameVal = (document.getElementById('btn-name-input').value || '').trim() || 'Linterna';
+          var cmdVal = (document.getElementById('btn-cmd-input').value || '').trim() || '+user3';
+          var posVal = document.getElementById('btn-pos-select').value || 'Inf. Derecha';
+
+          var article = document.createElement('article');
+          article.setAttribute('data-component-id', 'card-elevated');
+          article.setAttribute('data-component-type', 'card');
+          article.setAttribute('data-component-variant', 'elevated');
+          article.className = 'p-gutter-md rounded bg-surface-container border border-outline-variant flex items-center justify-between gap-gutter-sm';
+          article.innerHTML =
+            '<div class="flex flex-col gap-gutter-xs min-w-0">' +
+              '<div class="flex items-center gap-gutter-sm">' +
+                '<h3 data-design-text-token="title-md" class="font-title text-title-md text-on-surface truncate"></h3>' +
+                '<span data-design-text-token="label-sm" class="font-mono text-label-sm px-gutter-xs rounded-xs bg-surface-container-highest text-secondary"></span>' +
+              '</div>' +
+              '<p data-design-text-token="body-sm" class="font-mono text-body-sm text-on-surface-variant"></p>' +
+            '</div>' +
+            '<button data-component-id="toggle-standard" data-component-type="toggle" data-component-variant="standard" type="button" role="switch" aria-checked="true" class="extra-switch relative inline-flex h-6 w-11 shrink-0 items-center rounded-sm bg-secondary-container border border-secondary p-gutter-xs transition-colors duration-state-change ease-state-change">' +
+              '<span class="switch-thumb inline-block h-4 w-4 rounded-xs bg-on-secondary-container transition-transform duration-state-change ease-state-change translate-x-5"></span>' +
+            '</button>';
+          article.querySelector('h3').textContent = nameVal;
+          article.querySelector('span').textContent = cmdVal;
+          article.querySelector('p').textContent = 'Posición: ' + posVal + ' · Táctil';
+          listEl.appendChild(article);
+          updateExtraCount();
+          formEl.reset();
+          formEl.setAttribute('hidden', '');
+          openFormBtn.removeAttribute('hidden');
+        });
+      }
+    })();
+  </script>
+
+
+</body></html>

@@ -1,0 +1,112 @@
+@import "tailwindcss";
+
+@custom-variant compact-landscape (@media (orientation: landscape) and (max-height: 580px));
+@custom-variant mobile-landscape (@media (orientation: landscape) and (max-width: 1023px));
+
+@theme {
+  --color-primary: #FFB4AB;
+  --color-on-primary: #690005;
+  --color-primary-container: #B71C1C;
+  --color-on-primary-container: #FFCAC4;
+
+  --color-secondary: #FFB59C;
+  --color-on-secondary: #5C1900;
+  --color-secondary-container: #FF5708;
+  --color-on-secondary-container: #511500;
+
+  --color-tertiary: #A0CAFF;
+  --color-on-tertiary: #003259;
+  --color-tertiary-container: #0060A4;
+  --color-on-tertiary-container: #BED9FF;
+
+  --color-error: #FFB3AD;
+  --color-on-error: #68000A;
+  --color-error-container: #930013;
+  --color-on-error-container: #FFDAD7;
+
+  --color-background: #111317;
+  --color-on-background: #E2E2E7;
+  --color-surface: #111317;
+  --color-surface-dim: #111317;
+  --color-surface-bright: #37393D;
+  --color-surface-container-lowest: #0C0E12;
+  --color-surface-container-low: #1A1C20;
+  --color-surface-container: #1E2024;
+  --color-surface-container-high: #282A2E;
+  --color-surface-container-highest: #333539;
+  --color-on-surface: #E2E2E7;
+  --color-surface-variant: #5B403D;
+  --color-on-surface-variant: #E4BEB9;
+  --color-outline: #AB8985;
+  --color-outline-variant: #5B403D;
+
+  --font-display: "Exo 2", ui-sans-serif, system-ui, sans-serif;
+  --font-headline: "Exo 2", ui-sans-serif, system-ui, sans-serif;
+  --font-title: "Exo 2", ui-sans-serif, system-ui, sans-serif;
+  --font-body: "Recursive", ui-sans-serif, system-ui, sans-serif;
+  --font-label: "Exo 2", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Spline Sans Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --radius-xs: 2px;
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+}
+
+@utility safe-area-x {
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+}
+
+@utility safe-area-top-3 {
+  padding-top: calc(0.75rem + env(safe-area-inset-top, 0px));
+}
+
+@utility safe-area-top-2 {
+  padding-top: calc(0.5rem + env(safe-area-inset-top, 0px));
+}
+
+@utility safe-area-bottom-3 {
+  padding-bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px));
+}
+
+@utility safe-area-bottom-2 {
+  padding-bottom: calc(0.5rem + env(safe-area-inset-bottom, 0px));
+}
+
+@utility safe-area-inset-all {
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-left: env(safe-area-inset-left, 0px);
+}
+
+@layer base {
+  html,
+  body {
+    background-color: #111317;
+    color: #E2E2E7;
+    font-family: var(--font-body);
+    min-height: 100dvh;
+    overscroll-behavior: none;
+  }
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

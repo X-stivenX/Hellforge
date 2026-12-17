@@ -1,0 +1,12 @@
+node_modules/
+dist/
+build/
+android/app/build/
+android/.gradle/
+android/build/
+android/local.properties
+*.apk
+*.wad
+*.WAD
+*.pk3
+*.PK3

@@ -1,20 +1,13 @@
-<div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://ai.google.dev/static/site-assets/images/share-ais-513315318.png" />
-</div>
+# HELLFORGE
+HELLFORGE es mi primer proyecto y ha sido desarrollado con asistencia de IA con el objetivo de aprender y crear un lanzador de Doom clásico cómodo para Android. El proyecto sigue en evolución, así que cualquier recomendación, idea o comentario para optimizarlo o añadir funciones será de gran ayuda.
 
-# Run and deploy your AI Studio app
+Lanzador Android nativo para **Doom clásico** (basado en GZDoom 4.12), optimizado para móvil en modo horizontal con soporte para mods (`.pk3` / `.wad`) y controles táctiles personalizables.
 
-This contains everything you need to run your app locally.
+## Requisitos
+- Node.js (LTS)
+- Android Studio (con Android SDK)
 
-View your app in AI Studio: https://ai.studio/apps/146f6298-b07d-49c0-b0a7-a603c37d7b8b
-
-## Run Locally
-
-**Prerequisites:**  Node.js
-
-
-1. Install dependencies:
-   `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
-3. Run the app:
-   `npm run dev`
+## Instalación y compilación
+1. Instala las dependencias:
+   ```bash
+   npm install --legacy-peer-deps

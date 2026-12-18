@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Gamepad2, Play, Puzzle, Save } from 'lucide-react';
+import { Gamepad2, Play, Puzzle } from 'lucide-react';
 import {
   DEFAULT_ALT_FIRE_LAYOUT,
   DEFAULT_DPAD_LAYOUT,
@@ -44,7 +44,6 @@ import {
 } from './utils/idbStorage';
 import { IwadHeader } from './components/IwadHeader';
 import { ModsPanel } from './components/ModsPanel';
-import { PartidasPanel } from './components/PartidasPanel';
 import { ControlesPanel } from './components/ControlesPanel';
 import { DesktopInspector } from './components/DesktopInspector';
 import { LaunchModal } from './components/LaunchModal';
@@ -635,6 +634,18 @@ export default function App() {
     }));
   }, []);
 
+  const handleUpdateExtraButton = useCallback(
+    (id: string, patch: Partial<ExtraModButton>) => {
+      setState((prev) => ({
+        ...prev,
+        extraButtons: prev.extraButtons.map((b) =>
+          b.id === id ? { ...b, ...patch } : b
+        ),
+      }));
+    },
+    []
+  );
+
   const handleAddExtraButton = (btn: Omit<ExtraModButton, 'id'>) => {
     const id = `extra-${Date.now()}`;
     setState((prev) => ({
@@ -709,21 +720,6 @@ export default function App() {
               />
             )}
 
-            {activeTab === 'partidas' && (
-              <PartidasPanel
-                saves={state.saves}
-                selectedSaveFile={state.selectedSaveFile}
-                selectedIwadFile={state.selectedIwadFile}
-                activeModFiles={activeModFiles}
-                onLoadSave={handleLoadSave}
-                onClearSaveSelection={handleClearSaveSelection}
-                onUploadSaveFiles={handleUploadSaveFiles}
-                onDeleteSave={handleDeleteSave}
-                onQuickSaveProfile={handleQuickSaveFromLauncher}
-                onQuickLoadProfile={handleQuickLoadProfile}
-              />
-            )}
-
             {activeTab === 'controles' && (
               <ControlesPanel
                 bindings={state.bindings}
@@ -747,6 +743,7 @@ export default function App() {
                 onUpdateBinding={handleUpdateBinding}
                 onToggleExtraButton={handleToggleExtraButton}
                 onUpdateExtraButtonKey={handleUpdateExtraButtonKey}
+                onUpdateExtraButton={handleUpdateExtraButton}
                 onAddExtraButton={handleAddExtraButton}
                 onRemoveExtraButton={handleRemoveExtraButton}
                 onSaveTouchLayout={handleSaveTouchLayout}
@@ -754,13 +751,13 @@ export default function App() {
             )}
           </main>
 
-          {/* Sticky Bottom Dock (Bottom-Left Rail in Mobile Landscape): 3-Tab Navigation + LANZAR DOOM CTA */}
+          {/* Sticky Bottom Dock (Bottom-Left Rail in Mobile Landscape): 2-Tab Navigation (Mods / Controles) + LANZAR DOOM CTA */}
           <footer className="sticky bottom-0 z-20 bg-surface-container-lowest border-t border-outline-variant flex flex-col mobile-landscape:static mobile-landscape:col-start-1 mobile-landscape:row-start-2 mobile-landscape:border-r">
             <nav aria-label="Navegación principal">
               <div
                 role="tablist"
                 aria-label="Secciones del launcher"
-                className="grid grid-cols-3 bg-surface-container-lowest border-b border-outline-variant"
+                className="grid grid-cols-2 bg-surface-container-lowest border-b border-outline-variant"
               >
                 <button
                   role="tab"
@@ -778,25 +775,6 @@ export default function App() {
                   <Puzzle className="w-[18px] h-[18px] mobile-landscape:w-4 mobile-landscape:h-4" aria-hidden="true" />
                   <span className="font-mono text-[11px] mobile-landscape:text-[10px] leading-[14px] tracking-[0.5px] font-semibold">
                     Mods
-                  </span>
-                </button>
-
-                <button
-                  role="tab"
-                  id="tab-partidas"
-                  aria-selected={activeTab === 'partidas'}
-                  aria-controls="panel-partidas"
-                  tabIndex={activeTab === 'partidas' ? 0 : -1}
-                  onClick={() => setActiveTab('partidas')}
-                  className={`flex flex-col items-center justify-center gap-1 py-2 mobile-landscape:py-1.5 border-t-2 transition-colors duration-100 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-secondary ${
-                    activeTab === 'partidas'
-                      ? 'border-secondary-container text-secondary bg-surface-container-low'
-                      : 'border-transparent text-on-surface-variant hover:text-on-surface'
-                  }`}
-                >
-                  <Save className="w-[18px] h-[18px] mobile-landscape:w-4 mobile-landscape:h-4" aria-hidden="true" />
-                  <span className="font-mono text-[11px] mobile-landscape:text-[10px] leading-[14px] tracking-[0.5px] font-semibold">
-                    Partidas
                   </span>
                 </button>
 

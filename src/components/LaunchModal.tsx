@@ -4,11 +4,11 @@ import {
   BookmarkPlus,
   CornerDownLeft,
   Hand,
+  Keyboard,
   Maximize2,
   Minimize2,
   MousePointer,
   Pause,
-  Play,
   RotateCw,
   Settings2,
   Terminal,
@@ -27,6 +27,11 @@ import {
   resetVirtualDoomMouse,
   setVirtualTouchPointerLock,
 } from '../utils/keyMap';
+import {
+  getCoreButtonShapeClasses,
+  getExtraButtonShapeClasses,
+  resolveExtraButtonShape,
+} from '../utils/buttonShape';
 import { AltFireScopeIcon, BulletFireIcon, WeaponWheelIcon } from './HudIcons';
 import {
   WeaponWheel,
@@ -278,6 +283,7 @@ export function LaunchModal({
   const weaponsBtnRef = useRef<HTMLButtonElement | null>(null);
   const keyFlashRef = useRef<HTMLDivElement | null>(null);
   const weaponWheelRef = useRef<WeaponWheelHandle | null>(null);
+  const softKeyboardInputRef = useRef<HTMLInputElement | null>(null);
 
   // Serialized IDBFS sync queue to prevent concurrent FS.syncfs calls
   const fsSyncQueueRef = useRef<Promise<void>>(Promise.resolve());
@@ -1146,36 +1152,62 @@ export function LaunchModal({
     }, 320);
   };
 
-  const handleInGameQuickLoad = async () => {
+  // Soft-keyboard bridge: opens native mobile keyboard and forwards characters/Backspace/Enter to GZDoom
+  const openSoftKeyboard = () => {
+    setShowGameMenu(false);
+    const input = softKeyboardInputRef.current;
+    if (!input) return;
+    input.value = '\u200B';
+    input.focus({ preventScroll: true });
+    try {
+      const len = input.value.length;
+      input.setSelectionRange(len, len);
+    } catch {
+      // ignore
+    }
+  };
+
+  const dispatchTapKey = (rawKey: string) => {
     const canvas = canvasRef.current;
-    if (!canvas || status !== 'running') return;
-    canvas.focus();
+    if (!canvas) return;
+    dispatchDoomKeyEvent(canvas, 'keydown', rawKey);
+    window.setTimeout(() => dispatchDoomKeyEvent(canvas, 'keyup', rawKey), 35);
+  };
 
-    const fs = window.Module?.FS || window.FS;
-    let hasSaveInFs = Boolean(fs && findNewestZdsInFs(fs));
-
-    if (!hasSaveInFs && latestProfileSave && fs) {
-      const storedBytes = await getStoredSaveBytes(latestProfileSave.id);
-      if (storedBytes && storedBytes.byteLength > 64) {
-        try {
-          makeDirSafe(fs, '/saves');
-          fs.writeFile('/saves/save0.zds', storedBytes);
-          await syncIdbfs(fs, false);
-          hasSaveInFs = true;
-        } catch {
-          // ignore
-        }
+  const handleSoftKeyboardChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const el = e.currentTarget;
+    const val = el.value;
+    if (val.length === 0) {
+      dispatchTapKey('Backspace');
+    } else {
+      const typed = val.replace(/\u200B/g, '');
+      for (const ch of typed) {
+        dispatchTapKey(ch);
       }
     }
-
-    if (!hasSaveInFs) {
-      flashNotice('Sin estado guardado en este perfil');
-      return;
+    el.value = '\u200B';
+    try {
+      el.setSelectionRange(1, 1);
+    } catch {
+      // ignore
     }
+  };
 
-    dispatchDoomKeyEvent(canvas, 'keydown', 'F9');
-    window.setTimeout(() => dispatchDoomKeyEvent(canvas, 'keyup', 'F9'), 90);
-    flashNotice('Estado cargado ✓');
+  const handleSoftKeyboardKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      dispatchTapKey('Enter');
+      e.currentTarget.blur();
+      canvasRef.current?.focus();
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      dispatchTapKey('Escape');
+      e.currentTarget.blur();
+      canvasRef.current?.focus();
+    } else if (e.key === 'Backspace' && e.currentTarget.value.length <= 1) {
+      e.preventDefault();
+      dispatchTapKey('Backspace');
+    }
   };
 
   const sendVirtualKey = (type: 'keydown' | 'keyup', rawKey: string, label?: string) => {
@@ -1638,14 +1670,11 @@ export function LaunchModal({
                   <button
                     type="button"
                     role="menuitem"
-                    onClick={() => {
-                      void handleInGameQuickLoad();
-                      setShowGameMenu(false);
-                    }}
+                    onClick={openSoftKeyboard}
                     className="w-full px-2.5 py-2 rounded-[4px] hover:bg-surface-container-high text-left font-mono text-[11px] text-on-surface flex items-center gap-2"
                   >
-                    <Play className="w-3.5 h-3.5 text-secondary shrink-0 fill-current" />
-                    <span>Cargar Estado (F9)</span>
+                    <Keyboard className="w-3.5 h-3.5 text-secondary shrink-0" />
+                    <span>Teclado</span>
                   </button>
                 </>
               )}
@@ -1875,6 +1904,22 @@ export function LaunchModal({
           </div>
         )}
 
+        {/* Hidden native text input bridge to summon the mobile soft keyboard */}
+        <input
+          ref={softKeyboardInputRef}
+          type="text"
+          inputMode="text"
+          autoComplete="off"
+          autoCorrect="off"
+          autoCapitalize="off"
+          spellCheck={false}
+          enterKeyHint="done"
+          aria-label="Entrada de teclado en pantalla para Doom"
+          onChange={handleSoftKeyboardChange}
+          onKeyDown={handleSoftKeyboardKeyDown}
+          className="fixed bottom-0 left-0 w-px h-px opacity-0 pointer-events-none"
+        />
+
         {/* 2. COD Mobile Primary FIRE Button (+attack + Real-Time Camera Rotation) */}
         {status === 'running' && (
           <button
@@ -1888,9 +1933,9 @@ export function LaunchModal({
               transform: `translate(-50%, -50%) scale(${state.fireLayout.scale})`,
               opacity: state.fireLayout.opacity,
             }}
-            className="absolute w-16 h-16 rounded-full z-20 touch-none flex flex-col items-center justify-center gap-0.5 shadow-xl border-2 transition-colors bg-primary-container/90 text-on-primary-container border-outline"
+            className={`absolute ${getCoreButtonShapeClasses(state.fireLayout.shape, 'primary')} z-20 touch-none flex items-center justify-center shadow-xl border-2 transition-colors bg-primary-container/90 text-on-primary-container border-outline`}
           >
-            <BulletFireIcon className="w-6 h-6" />
+            <BulletFireIcon className="w-6 h-6 shrink-0" />
             <span className="font-mono text-[8px] font-bold tracking-wider">FIRE</span>
           </button>
         )}
@@ -1908,9 +1953,9 @@ export function LaunchModal({
               transform: `translate(-50%, -50%) scale(${state.altFireLayout.scale})`,
               opacity: state.altFireLayout.opacity,
             }}
-            className="absolute w-13 h-13 rounded-full z-20 touch-none flex flex-col items-center justify-center gap-0.5 shadow-lg border-2 transition-colors bg-surface-container-high/85 text-secondary border-secondary/75"
+            className={`absolute ${getCoreButtonShapeClasses(state.altFireLayout.shape, 'secondary')} z-20 touch-none flex items-center justify-center gap-0.5 shadow-lg border-2 transition-colors bg-surface-container-high/85 text-secondary border-secondary/75`}
           >
-            <AltFireScopeIcon className="w-4 h-4" />
+            <AltFireScopeIcon className="w-4 h-4 shrink-0" />
             <span className="font-mono text-[7px] font-bold">ALT</span>
           </button>
         )}
@@ -1927,9 +1972,9 @@ export function LaunchModal({
               transform: `translate(-50%, -50%) scale(${state.jumpLayout.scale})`,
               opacity: state.jumpLayout.opacity,
             }}
-            className="absolute w-12 h-12 rounded-full z-20 touch-none bg-surface-container/80 border border-outline-variant text-on-surface flex flex-col items-center justify-center active:bg-secondary-container active:text-on-secondary-container"
+            className={`absolute ${getCoreButtonShapeClasses(state.jumpLayout.shape, 'secondary')} z-20 touch-none bg-surface-container/80 border border-outline-variant text-on-surface flex items-center justify-center active:bg-secondary-container active:text-on-secondary-container`}
           >
-            <ArrowUpFromLine className="w-4 h-4" />
+            <ArrowUpFromLine className="w-4 h-4 shrink-0" />
             <span className="font-mono text-[7px] font-bold">SALTO</span>
           </button>
         )}
@@ -1946,9 +1991,9 @@ export function LaunchModal({
               transform: `translate(-50%, -50%) scale(${state.useLayout.scale})`,
               opacity: state.useLayout.opacity,
             }}
-            className="absolute w-12 h-12 rounded-full z-20 touch-none bg-surface-container/80 border border-secondary/65 text-secondary flex flex-col items-center justify-center active:bg-secondary-container active:text-on-secondary-container"
+            className={`absolute ${getCoreButtonShapeClasses(state.useLayout.shape, 'secondary')} z-20 touch-none bg-surface-container/80 border border-secondary/65 text-secondary flex items-center justify-center active:bg-secondary-container active:text-on-secondary-container`}
           >
-            <Hand className="w-4 h-4" />
+            <Hand className="w-4 h-4 shrink-0" />
             <span className="font-mono text-[7px] font-bold">USAR</span>
           </button>
         )}
@@ -1965,9 +2010,9 @@ export function LaunchModal({
               transform: `translate(-50%, -50%) scale(${state.okLayout.scale})`,
               opacity: state.okLayout.opacity,
             }}
-            className="absolute w-12 h-12 rounded-full z-20 touch-none bg-surface-container/80 border border-secondary/75 text-secondary flex flex-col items-center justify-center active:bg-secondary-container active:text-on-secondary-container"
+            className={`absolute ${getCoreButtonShapeClasses(state.okLayout.shape, 'secondary')} z-20 touch-none bg-surface-container/80 border border-secondary/75 text-secondary flex items-center justify-center active:bg-secondary-container active:text-on-secondary-container`}
           >
-            <CornerDownLeft className="w-4 h-4" />
+            <CornerDownLeft className="w-4 h-4 shrink-0" />
             <span className="font-mono text-[7px] font-bold">OK</span>
           </button>
         )}
@@ -1985,9 +2030,9 @@ export function LaunchModal({
               transform: `translate(-50%, -50%) scale(${state.weaponsLayout.scale})`,
               opacity: state.weaponsLayout.opacity,
             }}
-            className="absolute w-13 h-13 rounded-full z-20 touch-none flex flex-col items-center justify-center gap-0.5 shadow-lg border-2 transition-colors bg-surface-container/80 border-secondary/75 text-secondary"
+            className={`absolute ${getCoreButtonShapeClasses(state.weaponsLayout.shape, 'secondary')} z-20 touch-none flex items-center justify-center gap-0.5 shadow-lg border-2 transition-colors bg-surface-container/80 border-secondary/75 text-secondary`}
           >
-            <WeaponWheelIcon className="w-4 h-4" />
+            <WeaponWheelIcon className="w-4 h-4 shrink-0" />
             <span className="font-mono text-[7px] font-bold">ARMAS</span>
           </button>
         )}
@@ -1997,29 +2042,39 @@ export function LaunchModal({
 
         {/* 8. Active Extra Mod Buttons ONLY */}
         {status === 'running' &&
-          activeButtons.map((btn: ExtraModButton) => (
-            <button
-              key={btn.id}
-              type="button"
-              style={{
-                left: `${btn.layout.x}%`,
-                top: `${btn.layout.y}%`,
-                transform: `translate(-50%, -50%) scale(${btn.layout.scale})`,
-                opacity: btn.layout.opacity,
-              }}
-              {...makeTouchHandlers(btn.keyBinding, btn.name)}
-              className="absolute z-20 touch-none px-3 py-1.5 rounded-[4px] bg-secondary-container/85 text-on-secondary-container border border-secondary font-label text-[11px] sm:text-[12px] font-bold uppercase tracking-wider whitespace-nowrap shadow-md active:brightness-125"
-            >
-              {btn.name} [{btn.keyBinding}]
-            </button>
-          ))}
+          activeButtons.map((btn: ExtraModButton) => {
+            const shape = resolveExtraButtonShape(btn.layout.shape);
+            return (
+              <button
+                key={btn.id}
+                type="button"
+                style={{
+                  left: `${btn.layout.x}%`,
+                  top: `${btn.layout.y}%`,
+                  transform: `translate(-50%, -50%) scale(${btn.layout.scale})`,
+                  opacity: btn.layout.opacity,
+                }}
+                {...makeTouchHandlers(btn.keyBinding, btn.name)}
+                className={`absolute z-20 touch-none ${getExtraButtonShapeClasses(shape)} bg-secondary-container/85 text-on-secondary-container border border-secondary font-label text-[11px] sm:text-[12px] font-bold uppercase tracking-wider shadow-md active:brightness-125`}
+              >
+                {shape === 'pill' ? (
+                  `${btn.name} [${btn.keyBinding}]`
+                ) : (
+                  <>
+                    <span className="max-w-full truncate text-[10px]">{btn.name}</span>
+                    <span className="font-mono text-[9px] opacity-90">[{btn.keyBinding}]</span>
+                  </>
+                )}
+              </button>
+            );
+          })}
 
         {/* Collapsible Bottom CLI / GZDoom Console Overlay Drawer */}
         {showCliDrawer && (
           <div className="absolute bottom-0 inset-x-0 z-40 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom,0px))] pl-[calc(0.75rem+env(safe-area-inset-left,0px))] pr-[calc(0.75rem+env(safe-area-inset-right,0px))] sm:px-4 bg-surface-container/95 backdrop-blur-md border-t border-outline-variant flex flex-col gap-1">
             <div className="flex items-center justify-between gap-2">
               <span className="font-mono text-[10px] text-on-surface-variant uppercase truncate">
-                CLI · F6 Save State · F9 Load State
+                CLI · F6 Save State
               </span>
               <button
                 type="button"

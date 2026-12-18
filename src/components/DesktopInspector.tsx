@@ -13,6 +13,11 @@ import {
   Terminal,
 } from 'lucide-react';
 import { LauncherState } from '../types/launcher';
+import {
+  getCoreButtonShapeClasses,
+  getExtraButtonShapeClasses,
+  resolveExtraButtonShape,
+} from '../utils/buttonShape';
 import { AltFireScopeIcon, BulletFireIcon } from './HudIcons';
 
 interface DesktopInspectorProps {
@@ -184,7 +189,7 @@ export function DesktopInspector({
               transform: `translate(-50%, -50%) scale(${state.fireLayout.scale * 0.72})`,
               opacity: state.fireLayout.opacity,
             }}
-            className="absolute w-14 h-14 rounded-full bg-primary-container/90 border-2 border-outline text-on-primary-container flex flex-col items-center justify-center pointer-events-none"
+            className={`absolute ${getCoreButtonShapeClasses(state.fireLayout.shape, 'primary')} bg-primary-container/90 border-2 border-outline text-on-primary-container flex items-center justify-center pointer-events-none`}
           >
             <BulletFireIcon className="w-5 h-5" />
           </div>
@@ -198,7 +203,7 @@ export function DesktopInspector({
                 transform: `translate(-50%, -50%) scale(${state.altFireLayout.scale * 0.72})`,
                 opacity: state.altFireLayout.opacity,
               }}
-              className="absolute w-11 h-11 rounded-full bg-surface-container-high/90 border border-secondary text-secondary flex items-center justify-center pointer-events-none"
+              className={`absolute ${getCoreButtonShapeClasses(state.altFireLayout.shape, 'secondary')} bg-surface-container-high/90 border border-secondary text-secondary flex items-center justify-center pointer-events-none`}
             >
               <AltFireScopeIcon className="w-4 h-4" />
             </div>
@@ -212,7 +217,7 @@ export function DesktopInspector({
               transform: `translate(-50%, -50%) scale(${state.jumpLayout.scale * 0.72})`,
               opacity: state.jumpLayout.opacity,
             }}
-            className="absolute w-10 h-10 rounded-full bg-surface-container/85 border border-outline-variant text-on-surface flex items-center justify-center pointer-events-none"
+            className={`absolute ${getCoreButtonShapeClasses(state.jumpLayout.shape, 'secondary')} bg-surface-container/85 border border-outline-variant text-on-surface flex items-center justify-center pointer-events-none`}
           >
             <ArrowUpFromLine className="w-3.5 h-3.5" />
           </div>
@@ -225,7 +230,7 @@ export function DesktopInspector({
               transform: `translate(-50%, -50%) scale(${state.useLayout.scale * 0.72})`,
               opacity: state.useLayout.opacity,
             }}
-            className="absolute w-10 h-10 rounded-full bg-surface-container/85 border border-secondary/60 text-secondary flex items-center justify-center pointer-events-none"
+            className={`absolute ${getCoreButtonShapeClasses(state.useLayout.shape, 'secondary')} bg-surface-container/85 border border-secondary/60 text-secondary flex items-center justify-center pointer-events-none`}
           >
             <Hand className="w-3.5 h-3.5" />
           </div>
@@ -239,27 +244,37 @@ export function DesktopInspector({
                 transform: `translate(-50%, -50%) scale(${state.okLayout.scale * 0.72})`,
                 opacity: state.okLayout.opacity,
               }}
-              className="absolute w-10 h-10 rounded-full bg-surface-container/85 border border-secondary/75 text-secondary flex items-center justify-center pointer-events-none"
+              className={`absolute ${getCoreButtonShapeClasses(state.okLayout.shape, 'secondary')} bg-surface-container/85 border border-secondary/75 text-secondary flex items-center justify-center pointer-events-none`}
             >
               <CornerDownLeft className="w-3.5 h-3.5" />
             </div>
           )}
 
           {/* Active Extra Mod Buttons */}
-          {activeButtons.map((btn) => (
-            <div
-              key={btn.id}
-              style={{
-                left: `${btn.layout.x}%`,
-                top: `${btn.layout.y}%`,
-                transform: `translate(-50%, -50%) scale(${btn.layout.scale * 0.78})`,
-                opacity: btn.layout.opacity,
-              }}
-              className="absolute px-2 py-0.5 rounded-[4px] bg-secondary-container/80 border border-secondary text-on-secondary-container font-mono text-[10px] font-bold whitespace-nowrap pointer-events-none"
-            >
-              {btn.name} [{btn.keyBinding}]
-            </div>
-          ))}
+          {activeButtons.map((btn) => {
+            const shape = resolveExtraButtonShape(btn.layout.shape);
+            return (
+              <div
+                key={btn.id}
+                style={{
+                  left: `${btn.layout.x}%`,
+                  top: `${btn.layout.y}%`,
+                  transform: `translate(-50%, -50%) scale(${btn.layout.scale * 0.78})`,
+                  opacity: btn.layout.opacity,
+                }}
+                className={`absolute ${getExtraButtonShapeClasses(shape, true)} bg-secondary-container/80 border border-secondary text-on-secondary-container font-mono text-[10px] font-bold pointer-events-none`}
+              >
+                {shape === 'pill' ? (
+                  `${btn.name} [${btn.keyBinding}]`
+                ) : (
+                  <>
+                    <span className="max-w-full truncate text-[9px]">{btn.name}</span>
+                    <span className="text-[8px] opacity-85">[{btn.keyBinding}]</span>
+                  </>
+                )}
+              </div>
+            );
+          })}
 
           <div className="absolute bottom-0 inset-x-0 h-5 bg-black/70 border-t border-outline-variant/60 px-3 flex items-center justify-between font-mono text-[10px] text-on-surface-variant">
             <span>{state.selectedIwadFile || 'SIN IWAD'}</span>

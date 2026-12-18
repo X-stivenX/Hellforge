@@ -15,10 +15,23 @@ const KEY_DESCRIPTORS: Record<string, DoomKeyDescriptor> = {
   CTRL: { key: 'Control', code: 'ControlLeft', keyCode: 17 },
   SHIFT: { key: 'Shift', code: 'ShiftLeft', keyCode: 16 },
   ENTER: { key: 'Enter', code: 'Enter', keyCode: 13 },
+  BACKSPACE: { key: 'Backspace', code: 'Backspace', keyCode: 8 },
+  DELETE: { key: 'Delete', code: 'Delete', keyCode: 46 },
   ESCAPE: { key: 'Escape', code: 'Escape', keyCode: 27 },
   ESC: { key: 'Escape', code: 'Escape', keyCode: 27 },
   TAB: { key: 'Tab', code: 'Tab', keyCode: 9 },
   ALT: { key: 'Alt', code: 'AltLeft', keyCode: 18 },
+  '-': { key: '-', code: 'Minus', keyCode: 189 },
+  '_': { key: '_', code: 'Minus', keyCode: 189 },
+  '.': { key: '.', code: 'Period', keyCode: 190 },
+  ',': { key: ',', code: 'Comma', keyCode: 188 },
+  '/': { key: '/', code: 'Slash', keyCode: 191 },
+  ':': { key: ':', code: 'Semicolon', keyCode: 186 },
+  ';': { key: ';', code: 'Semicolon', keyCode: 186 },
+  '=': { key: '=', code: 'Equal', keyCode: 187 },
+  '+': { key: '+', code: 'Equal', keyCode: 187 },
+  '[': { key: '[', code: 'BracketLeft', keyCode: 219 },
+  ']': { key: ']', code: 'BracketRight', keyCode: 221 },
   F1: { key: 'F1', code: 'F1', keyCode: 112 },
   F2: { key: 'F2', code: 'F2', keyCode: 113 },
   F3: { key: 'F3', code: 'F3', keyCode: 114 },
@@ -34,7 +47,11 @@ const KEY_DESCRIPTORS: Record<string, DoomKeyDescriptor> = {
 };
 
 export function resolveDoomKey(rawKey: string): DoomKeyDescriptor {
-  const trimmed = (rawKey || '').trim();
+  const raw = rawKey || '';
+  if (raw === ' ') {
+    return KEY_DESCRIPTORS.SPACE;
+  }
+  const trimmed = raw.trim();
   const upper = trimmed.toUpperCase();
   if (KEY_DESCRIPTORS[upper]) {
     return KEY_DESCRIPTORS[upper];
@@ -51,6 +68,14 @@ export function resolveDoomKey(rawKey: string): DoomKeyDescriptor {
       key: upper,
       code: `Digit${upper}`,
       keyCode: upper.charCodeAt(0),
+    };
+  }
+  if (trimmed.length === 1) {
+    const ch = trimmed;
+    return {
+      key: ch,
+      code: '',
+      keyCode: ch.toUpperCase().charCodeAt(0),
     };
   }
   return {

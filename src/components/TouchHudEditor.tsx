@@ -10,7 +10,14 @@ import {
 } from 'lucide-react';
 import { CoreHudLayouts, ExtraModButton, TouchLayoutRect } from '../types/launcher';
 import { DEFAULT_CORE_HUD_LAYOUTS, defaultLayoutForPosition } from '../data/defaults';
+import {
+  getCoreButtonShapeClasses,
+  getExtraButtonShapeClasses,
+  resolveCoreButtonShape,
+  resolveExtraButtonShape,
+} from '../utils/buttonShape';
 import { AltFireScopeIcon, BulletFireIcon, WeaponWheelIcon } from './HudIcons';
+import { ButtonShapeSelector } from './VisualKeyPicker';
 
 interface TouchHudEditorProps {
   coreLayouts: CoreHudLayouts;
@@ -332,13 +339,13 @@ export function TouchHudEditor({
                 transform: `translate(-50%, -50%) scale(${draftCore.fire.scale})`,
                 opacity: draftCore.fire.opacity,
               }}
-              className={`absolute w-14 h-14 sm:w-16 sm:h-16 rounded-full flex flex-col items-center justify-center gap-0.5 cursor-grab active:cursor-grabbing shadow-lg ${
+              className={`absolute ${getCoreButtonShapeClasses(draftCore.fire.shape, 'primary')} flex items-center justify-center cursor-grab active:cursor-grabbing shadow-lg ${
                 selectedId === 'fire'
                   ? 'bg-primary-container text-on-primary-container border-2 border-secondary ring-2 ring-secondary/70 z-20'
                   : 'bg-primary-container/90 text-on-primary-container border-2 border-outline z-10'
               }`}
             >
-              <BulletFireIcon className="w-5 h-5 sm:w-6 sm:h-6" />
+              <BulletFireIcon className="w-5 h-5 sm:w-6 sm:h-6 shrink-0" />
               <span className="font-mono text-[8px] font-bold tracking-wider">FIRE</span>
             </button>
 
@@ -353,13 +360,13 @@ export function TouchHudEditor({
                   transform: `translate(-50%, -50%) scale(${draftCore.altFire.scale})`,
                   opacity: draftCore.altFire.opacity,
                 }}
-                className={`absolute w-12 h-12 sm:w-13 sm:h-13 rounded-full flex flex-col items-center justify-center gap-0.5 cursor-grab active:cursor-grabbing shadow-md ${
+                className={`absolute ${getCoreButtonShapeClasses(draftCore.altFire.shape, 'secondary')} flex items-center justify-center gap-0.5 cursor-grab active:cursor-grabbing shadow-md ${
                   selectedId === 'altFire'
                     ? 'bg-secondary-container text-on-secondary-container border-2 border-primary ring-2 ring-secondary/70 z-20'
                     : 'bg-surface-container-high/90 text-secondary border-2 border-secondary/70 z-10'
                 }`}
               >
-                <AltFireScopeIcon className="w-4 h-4" />
+                <AltFireScopeIcon className="w-4 h-4 shrink-0" />
                 <span className="font-mono text-[7px] font-bold">ALT</span>
               </button>
             )}
@@ -374,13 +381,13 @@ export function TouchHudEditor({
                 transform: `translate(-50%, -50%) scale(${draftCore.jump.scale})`,
                 opacity: draftCore.jump.opacity,
               }}
-              className={`absolute w-11 h-11 sm:w-12 sm:h-12 rounded-full flex flex-col items-center justify-center cursor-grab active:cursor-grabbing ${
+              className={`absolute ${getCoreButtonShapeClasses(draftCore.jump.shape, 'secondary')} flex items-center justify-center cursor-grab active:cursor-grabbing ${
                 selectedId === 'jump'
                   ? 'bg-secondary-container text-on-secondary-container border-2 border-primary ring-2 ring-secondary/70 z-20'
                   : 'bg-surface-container/85 text-on-surface border border-outline-variant z-10'
               }`}
             >
-              <ArrowUpFromLine className="w-4 h-4" />
+              <ArrowUpFromLine className="w-4 h-4 shrink-0" />
               <span className="font-mono text-[7px] font-bold">SALTO</span>
             </button>
 
@@ -394,13 +401,13 @@ export function TouchHudEditor({
                 transform: `translate(-50%, -50%) scale(${draftCore.use.scale})`,
                 opacity: draftCore.use.opacity,
               }}
-              className={`absolute w-11 h-11 sm:w-12 sm:h-12 rounded-full flex flex-col items-center justify-center cursor-grab active:cursor-grabbing ${
+              className={`absolute ${getCoreButtonShapeClasses(draftCore.use.shape, 'secondary')} flex items-center justify-center cursor-grab active:cursor-grabbing ${
                 selectedId === 'use'
                   ? 'bg-secondary-container text-on-secondary-container border-2 border-primary ring-2 ring-secondary/70 z-20'
                   : 'bg-surface-container/85 text-secondary border border-secondary/60 z-10'
               }`}
             >
-              <Hand className="w-4 h-4" />
+              <Hand className="w-4 h-4 shrink-0" />
               <span className="font-mono text-[7px] font-bold">USAR</span>
             </button>
 
@@ -415,13 +422,13 @@ export function TouchHudEditor({
                   transform: `translate(-50%, -50%) scale(${draftCore.ok.scale})`,
                   opacity: draftCore.ok.opacity,
                 }}
-                className={`absolute w-11 h-11 sm:w-12 sm:h-12 rounded-full flex flex-col items-center justify-center cursor-grab active:cursor-grabbing ${
+                className={`absolute ${getCoreButtonShapeClasses(draftCore.ok.shape, 'secondary')} flex items-center justify-center cursor-grab active:cursor-grabbing ${
                   selectedId === 'ok'
                     ? 'bg-secondary-container text-on-secondary-container border-2 border-primary ring-2 ring-secondary/70 z-20'
                     : 'bg-surface-container/85 text-secondary border border-secondary/75 z-10'
                 }`}
               >
-                <CornerDownLeft className="w-4 h-4" />
+                <CornerDownLeft className="w-4 h-4 shrink-0" />
                 <span className="font-mono text-[7px] font-bold">OK</span>
               </button>
             )}
@@ -437,13 +444,13 @@ export function TouchHudEditor({
                   transform: `translate(-50%, -50%) scale(${draftCore.weapons.scale})`,
                   opacity: draftCore.weapons.opacity,
                 }}
-                className={`absolute w-12 h-12 sm:w-13 sm:h-13 rounded-full flex flex-col items-center justify-center cursor-grab active:cursor-grabbing ${
+                className={`absolute ${getCoreButtonShapeClasses(draftCore.weapons.shape, 'secondary')} flex items-center justify-center cursor-grab active:cursor-grabbing ${
                   selectedId === 'weapons'
                     ? 'bg-secondary-container text-on-secondary-container border-2 border-primary ring-2 ring-secondary/70 z-20'
                     : 'bg-surface-container/85 text-secondary border-2 border-secondary/70 z-10'
                 }`}
               >
-                <WeaponWheelIcon className="w-4 h-4" />
+                <WeaponWheelIcon className="w-4 h-4 shrink-0" />
                 <span className="font-mono text-[7px] font-bold">ARMAS</span>
               </button>
             )}
@@ -451,6 +458,7 @@ export function TouchHudEditor({
             {/* 8. Active Extra Mod Buttons ONLY */}
             {visibleExtraButtons.map((btn) => {
               const isSelected = selectedId === btn.id;
+              const shape = resolveExtraButtonShape(btn.layout.shape);
               return (
                 <button
                   key={btn.id}
@@ -462,13 +470,20 @@ export function TouchHudEditor({
                     transform: `translate(-50%, -50%) scale(${btn.layout.scale})`,
                     opacity: btn.layout.opacity,
                   }}
-                  className={`absolute px-2.5 py-1 rounded-[4px] font-label text-[10px] sm:text-[11px] font-bold uppercase tracking-wider whitespace-nowrap cursor-grab active:cursor-grabbing transition-shadow ${
+                  className={`absolute ${getExtraButtonShapeClasses(shape, true)} font-label text-[10px] sm:text-[11px] font-bold uppercase tracking-wider cursor-grab active:cursor-grabbing transition-shadow ${
                     isSelected
                       ? 'bg-secondary-container text-on-secondary-container border-2 border-primary ring-2 ring-secondary/60 z-20'
                       : 'bg-secondary-container/80 text-on-secondary-container border border-secondary z-10'
                   }`}
                 >
-                  {btn.name} [{btn.keyBinding}]
+                  {shape === 'pill' ? (
+                    `${btn.name} [${btn.keyBinding}]`
+                  ) : (
+                    <>
+                      <span className="max-w-full truncate text-[9px]">{btn.name}</span>
+                      <span className="font-mono text-[8px] opacity-85">[{btn.keyBinding}]</span>
+                    </>
+                  )}
                 </button>
               );
             })}
@@ -614,6 +629,24 @@ export function TouchHudEditor({
                 />
               </label>
             </div>
+
+            {/* Button Shape Picker (applies to every button except the movement joystick) */}
+            {selectedId !== 'joystick' && (
+              <div className="flex flex-col gap-1 pt-1 border-t border-outline-variant/50">
+                <span className="font-mono text-[10px] text-on-surface-variant">
+                  Forma del botón
+                </span>
+                <ButtonShapeSelector
+                  compact
+                  value={
+                    isCoreKey(selectedId)
+                      ? resolveCoreButtonShape(currentRect.shape)
+                      : resolveExtraButtonShape(currentRect.shape)
+                  }
+                  onChange={(shape) => updateSelectedProp({ shape })}
+                />
+              </div>
+            )}
           </div>
 
           {/* Always-Visible Pinned Footer Actions */}

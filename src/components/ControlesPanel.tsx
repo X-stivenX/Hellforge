@@ -7,11 +7,13 @@ import {
   Download,
   FileCode2,
   Move,
+  Pencil,
   PlusCircle,
   Trash2,
   X,
 } from 'lucide-react';
 import {
+  ButtonShape,
   ControllerBinding,
   CoreHudLayouts,
   ExtraModButton,
@@ -19,7 +21,9 @@ import {
   TouchPosition,
 } from '../types/launcher';
 import { defaultLayoutForPosition } from '../data/defaults';
+import { resolveExtraButtonShape } from '../utils/buttonShape';
 import { TouchHudEditor } from './TouchHudEditor';
+import { ButtonShapeSelector, VisualKeyPicker } from './VisualKeyPicker';
 
 interface ControlesPanelProps {
   bindings: ControllerBinding[];
@@ -43,6 +47,7 @@ interface ControlesPanelProps {
   onUpdateBinding: (id: string, buttonLabel: string) => void;
   onToggleExtraButton: (id: string) => void;
   onUpdateExtraButtonKey: (id: string, keyBinding: string) => void;
+  onUpdateExtraButton: (id: string, patch: Partial<ExtraModButton>) => void;
   onAddExtraButton: (btn: Omit<ExtraModButton, 'id'>) => void;
   onRemoveExtraButton: (id: string) => void;
   onSaveTouchLayout: (
@@ -97,7 +102,11 @@ const GAMEPAD_INDEX_LABELS: Record<number, string> = {
   15: 'D-Pad Der.',
 };
 
-const QUICK_KEYS = ['Space', 'Control', 'Shift', 'Tab', 'E', 'F', 'G', 'K', 'R', 'Q', '1', '2', '3'];
+const SHAPE_LABELS: Record<ButtonShape, string> = {
+  circle: 'Círculo',
+  rounded: 'Cuadrado',
+  pill: 'Pastilla',
+};
 
 export function ControlesPanel({
   bindings,
@@ -121,17 +130,20 @@ export function ControlesPanel({
   onUpdateBinding,
   onToggleExtraButton,
   onUpdateExtraButtonKey,
+  onUpdateExtraButton,
   onAddExtraButton,
   onRemoveExtraButton,
   onSaveTouchLayout,
 }: ControlesPanelProps) {
   const [listeningBindingId, setListeningBindingId] = useState<string | null>(null);
   const [listeningExtraKeyId, setListeningExtraKeyId] = useState<string | null>(null);
+  const [editingExtraId, setEditingExtraId] = useState<string | null>(null);
   const [showHudEditor, setShowHudEditor] = useState(false);
   const [showNewForm, setShowNewForm] = useState(false);
   const [btnName, setBtnName] = useState('');
   const [btnCmd, setBtnCmd] = useState('');
   const [btnKey, setBtnKey] = useState('F');
+  const [btnShape, setBtnShape] = useState<ButtonShape>('rounded');
   const [btnPos, setBtnPos] = useState<TouchPosition>('Inf. Derecha');
   const [btnGamepad, setBtnGamepad] = useState('');
   const [showCfgModal, setShowCfgModal] = useState(false);
@@ -222,12 +234,13 @@ export function ControlesPanel({
       position: btnPos,
       gamepadHint: btnGamepad.trim() ? `Mando: ${btnGamepad.trim()}` : 'Táctil',
       active: true,
-      layout: defaultLayoutForPosition(btnPos),
+      layout: { ...defaultLayoutForPosition(btnPos), shape: btnShape },
       isCustom: true,
     });
     setBtnName('');
     setBtnCmd('');
     setBtnKey('F');
+    setBtnShape('rounded');
     setBtnPos('Inf. Derecha');
     setBtnGamepad('');
     setShowNewForm(false);
@@ -606,78 +619,192 @@ export function ControlesPanel({
           ) : (
             extraButtons.map((btn) => {
               const isRemappingKey = listeningExtraKeyId === btn.id;
+              const isEditing = editingExtraId === btn.id;
+              const currentShape = resolveExtraButtonShape(btn.layout.shape);
               return (
                 <article
                   key={btn.id}
-                  className={`p-3 rounded-[6px] bg-surface-container border border-outline-variant flex items-center justify-between gap-2 transition-opacity ${
-                    btn.active ? 'opacity-100' : 'opacity-65'
-                  }`}
+                  className={`p-3 rounded-[6px] bg-surface-container border flex flex-col gap-2.5 transition-opacity ${
+                    isEditing ? 'border-secondary-container' : 'border-outline-variant'
+                  } ${btn.active ? 'opacity-100' : 'opacity-65'}`}
                 >
-                  <div className="flex flex-col gap-1 min-w-0">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <h3 className="font-title text-[15px] leading-[20px] tracking-[0.4px] font-bold text-on-surface truncate">
-                        {btn.name}
-                      </h3>
-                      <span className="font-mono text-[11px] leading-[14px] font-semibold px-1.5 py-0.5 rounded-[2px] bg-surface-container-highest text-secondary shrink-0">
-                        {btn.command}
-                      </span>
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex flex-col gap-1 min-w-0">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <h3 className="font-title text-[15px] leading-[20px] tracking-[0.4px] font-bold text-on-surface truncate">
+                          {btn.name}
+                        </h3>
+                        <span className="font-mono text-[11px] leading-[14px] font-semibold px-1.5 py-0.5 rounded-[2px] bg-surface-container-highest text-secondary shrink-0">
+                          {btn.command}
+                        </span>
+                      </div>
+                      <p className="font-mono text-[11px] leading-[15px] text-on-surface-variant tabular-nums truncate">
+                        {btn.active
+                          ? `X:${Math.round(btn.layout.x)}% Y:${Math.round(btn.layout.y)}% · ${Math.round(btn.layout.scale * 100)}%`
+                          : 'Oculto en pantalla'}
+                        {' · '}
+                        {SHAPE_LABELS[currentShape]}
+                        {' · '}
+                        {btn.gamepadHint}
+                      </p>
                     </div>
-                    <p className="font-mono text-[12px] leading-[16px] text-on-surface-variant tabular-nums truncate">
-                      {btn.active
-                        ? `X:${Math.round(btn.layout.x)}% Y:${Math.round(btn.layout.y)}% · ${Math.round(btn.layout.scale * 100)}%`
-                        : 'Oculto en pantalla'}
-                      {' · '}
-                      {btn.gamepadHint}
-                    </p>
-                  </div>
 
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setListeningExtraKeyId(isRemappingKey ? null : btn.id)
-                      }
-                      title="Reasignar tecla enviada al motor"
-                      className={`px-2 py-1 rounded-[2px] border font-mono text-[11px] transition-colors ${
-                        isRemappingKey
-                          ? 'bg-secondary-container text-on-secondary-container border-secondary'
-                          : 'bg-surface-container-lowest text-secondary border-outline-variant hover:border-secondary'
-                      }`}
-                    >
-                      {isRemappingKey ? 'Tecla...' : `Tecla: ${btn.keyBinding}`}
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => onRemoveExtraButton(btn.id)}
-                      aria-label={`Eliminar botón ${btn.name}`}
-                      title={`Eliminar botón ${btn.name} permanentemente`}
-                      className="w-8 h-8 inline-flex items-center justify-center rounded-[2px] bg-surface-container-low text-on-surface-variant hover:text-error border border-outline-variant hover:border-error/60 transition-colors"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                    </button>
-
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={btn.active}
-                      aria-label={`Mostrar botón ${btn.name} en pantalla`}
-                      onClick={() => onToggleExtraButton(btn.id)}
-                      className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-[4px] border p-1 transition-colors duration-100 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary ${
-                        btn.active
-                          ? 'bg-secondary-container border-secondary'
-                          : 'bg-surface-container-lowest border-outline-variant'
-                      }`}
-                    >
-                      <span
-                        className={`inline-block h-4 w-4 rounded-[2px] transition-transform duration-100 ease-out ${
-                          btn.active
-                            ? 'translate-x-5 bg-on-secondary-container'
-                            : 'translate-x-0 bg-on-surface-variant'
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingExtraId(isEditing ? null : btn.id);
+                          setListeningExtraKeyId(null);
+                        }}
+                        aria-label={`Editar botón ${btn.name}`}
+                        title="Editar tecla, comando y forma"
+                        className={`w-8 h-8 inline-flex items-center justify-center rounded-[2px] border transition-colors ${
+                          isEditing
+                            ? 'bg-secondary-container text-on-secondary-container border-secondary'
+                            : 'bg-surface-container-low text-on-surface-variant hover:text-secondary border-outline-variant hover:border-secondary'
                         }`}
-                      />
-                    </button>
+                      >
+                        <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setListeningExtraKeyId(isRemappingKey ? null : btn.id)
+                        }
+                        title="Reasignar tecla enviada al motor"
+                        className={`px-2 py-1 rounded-[2px] border font-mono text-[11px] transition-colors ${
+                          isRemappingKey
+                            ? 'bg-secondary-container text-on-secondary-container border-secondary'
+                            : 'bg-surface-container-lowest text-secondary border-outline-variant hover:border-secondary'
+                        }`}
+                      >
+                        {isRemappingKey ? 'Tecla...' : btn.keyBinding}
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (editingExtraId === btn.id) setEditingExtraId(null);
+                          if (listeningExtraKeyId === btn.id) setListeningExtraKeyId(null);
+                          onRemoveExtraButton(btn.id);
+                        }}
+                        aria-label={`Eliminar botón ${btn.name}`}
+                        title={`Eliminar botón ${btn.name} permanentemente`}
+                        className="w-8 h-8 inline-flex items-center justify-center rounded-[2px] bg-surface-container-low text-on-surface-variant hover:text-error border border-outline-variant hover:border-error/60 transition-colors"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                      </button>
+
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={btn.active}
+                        aria-label={`Mostrar botón ${btn.name} en pantalla`}
+                        onClick={() => onToggleExtraButton(btn.id)}
+                        className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-[4px] border p-1 transition-colors duration-100 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary ${
+                          btn.active
+                            ? 'bg-secondary-container border-secondary'
+                            : 'bg-surface-container-lowest border-outline-variant'
+                        }`}
+                      >
+                        <span
+                          className={`inline-block h-4 w-4 rounded-[2px] transition-transform duration-100 ease-out ${
+                            btn.active
+                              ? 'translate-x-5 bg-on-secondary-container'
+                              : 'translate-x-0 bg-on-surface-variant'
+                          }`}
+                        />
+                      </button>
+                    </div>
                   </div>
+
+                  {isEditing && (
+                    <div className="pt-2.5 border-t border-outline-variant/70 flex flex-col gap-2.5">
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                        <div className="flex flex-col gap-1">
+                          <label className="font-mono text-[10px] font-semibold text-on-surface-variant uppercase">
+                            Nombre
+                          </label>
+                          <input
+                            type="text"
+                            value={btn.name}
+                            onChange={(e) =>
+                              onUpdateExtraButton(btn.id, { name: e.target.value })
+                            }
+                            className="w-full rounded-[4px] bg-surface-container-lowest border border-outline-variant px-2.5 py-1.5 font-body text-[13px] text-on-surface focus:border-secondary focus:outline-none"
+                          />
+                        </div>
+                        <div className="flex flex-col gap-1">
+                          <label className="font-mono text-[10px] font-semibold text-on-surface-variant uppercase">
+                            Comando GZDoom
+                          </label>
+                          <input
+                            type="text"
+                            value={btn.command}
+                            onChange={(e) =>
+                              onUpdateExtraButton(btn.id, { command: e.target.value })
+                            }
+                            className="w-full rounded-[4px] bg-surface-container-lowest border border-outline-variant px-2.5 py-1.5 font-mono text-[12px] text-secondary focus:border-secondary focus:outline-none"
+                          />
+                        </div>
+                        <div className="flex flex-col gap-1">
+                          <label className="font-mono text-[10px] font-semibold text-on-surface-variant uppercase">
+                            Tecla Motor GZDoom
+                          </label>
+                          <input
+                            type="text"
+                            value={btn.keyBinding}
+                            onChange={(e) =>
+                              onUpdateExtraButton(btn.id, { keyBinding: e.target.value })
+                            }
+                            className="w-full rounded-[4px] bg-surface-container-lowest border border-outline-variant px-2.5 py-1.5 font-mono text-[12px] text-on-surface focus:border-secondary focus:outline-none"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="flex flex-col gap-1">
+                        <span className="font-mono text-[10px] font-semibold text-on-surface-variant uppercase">
+                          Forma del botón
+                        </span>
+                        <ButtonShapeSelector
+                          compact
+                          value={currentShape}
+                          onChange={(shape) =>
+                            onUpdateExtraButton(btn.id, {
+                              layout: { ...btn.layout, shape },
+                            })
+                          }
+                        />
+                      </div>
+
+                      <div className="flex flex-col gap-1">
+                        <span className="font-mono text-[10px] font-semibold text-on-surface-variant uppercase">
+                          Selector visual de tecla / comando
+                        </span>
+                        <VisualKeyPicker
+                          selectedKey={btn.keyBinding}
+                          selectedCommand={btn.command}
+                          onSelectKey={(k) =>
+                            onUpdateExtraButton(btn.id, { keyBinding: k })
+                          }
+                          onSelectCommand={(cmd) =>
+                            onUpdateExtraButton(btn.id, { command: cmd })
+                          }
+                        />
+                      </div>
+
+                      <div className="flex justify-end">
+                        <button
+                          type="button"
+                          onClick={() => setEditingExtraId(null)}
+                          className="px-3 py-1.5 rounded-[4px] bg-secondary-container text-on-secondary-container border border-secondary font-mono text-[11px] font-bold uppercase"
+                        >
+                          Listo
+                        </button>
+                      </div>
+                    </div>
+                  )}
                 </article>
               );
             })
@@ -686,33 +813,27 @@ export function ControlesPanel({
 
         {listeningExtraKeyId && (
           <div className="p-3 rounded-[6px] bg-surface-container-high border border-secondary-container flex flex-col gap-2">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
               <span className="font-mono text-[11px] font-semibold text-secondary uppercase">
-                Pulsa cualquier tecla o selecciona una tecla rápida para el motor:
+                Pulsa una tecla física o toca una en la cuadrícula:
               </span>
               <button
                 type="button"
                 onClick={() => setListeningExtraKeyId(null)}
-                className="font-mono text-[11px] text-on-surface-variant hover:text-on-surface"
+                className="font-mono text-[11px] text-on-surface-variant hover:text-on-surface shrink-0"
               >
                 Cancelar
               </button>
             </div>
-            <div className="flex flex-wrap gap-1.5">
-              {QUICK_KEYS.map((k) => (
-                <button
-                  key={k}
-                  type="button"
-                  onClick={() => {
-                    onUpdateExtraButtonKey(listeningExtraKeyId, k);
-                    setListeningExtraKeyId(null);
-                  }}
-                  className="px-2 py-1 rounded-[2px] bg-surface-container-lowest border border-outline-variant hover:border-secondary font-mono text-[11px] text-on-surface"
-                >
-                  {k}
-                </button>
-              ))}
-            </div>
+            <VisualKeyPicker
+              selectedKey={
+                extraButtons.find((b) => b.id === listeningExtraKeyId)?.keyBinding ?? ''
+              }
+              onSelectKey={(k) => {
+                onUpdateExtraButtonKey(listeningExtraKeyId, k);
+                setListeningExtraKeyId(null);
+              }}
+            />
           </div>
         )}
 
@@ -788,6 +909,27 @@ export function ControlesPanel({
                   className="w-full rounded-[4px] bg-surface-container-lowest border border-outline-variant px-3 py-2 font-mono text-[12px] text-on-surface focus:border-secondary focus:outline-none"
                 />
               </div>
+            </div>
+
+            {/* Visual Key & Mod Command Picker */}
+            <div className="flex flex-col gap-1.5">
+              <span className="font-mono text-[11px] font-semibold text-on-surface-variant uppercase">
+                Selector visual de teclas / comandos
+              </span>
+              <VisualKeyPicker
+                selectedKey={btnKey}
+                selectedCommand={btnCmd}
+                onSelectKey={setBtnKey}
+                onSelectCommand={setBtnCmd}
+              />
+            </div>
+
+            {/* Button Shape Selector */}
+            <div className="flex flex-col gap-1.5">
+              <span className="font-mono text-[11px] font-semibold text-on-surface-variant uppercase">
+                Forma del botón
+              </span>
+              <ButtonShapeSelector value={btnShape} onChange={setBtnShape} />
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">

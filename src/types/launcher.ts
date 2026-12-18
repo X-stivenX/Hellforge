@@ -1,11 +1,13 @@
 export type TabId = 'mods' | 'partidas' | 'controles';
 export type RenderMode = 'gles_lite';
+export type ButtonShape = 'circle' | 'rounded' | 'pill';
 
 export interface TouchLayoutRect {
   x: number; // 0..100 (%)
   y: number; // 0..100 (%)
   scale: number; // 0.65..1.75
   opacity: number; // 0.25..1.0
+  shape?: ButtonShape;
 }
 
 export interface CoreHudLayouts {
